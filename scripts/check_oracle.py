@@ -20,7 +20,7 @@ def same(a, b):
     return a == b
 
 
-CASES = [("main", ""), ("edge", "-edge"), ("window", "-window"), ("short", "-short"), ("mix", "-mix")]
+CASES = [("main", ""), ("edge", "-edge"), ("window", "-window"), ("short", "-short"), ("mix", "-mix"), ("strategy", "-strategy")]
 for case, suffix in CASES:
     fixture = ROOT / f"test/fixtures/synthetic{suffix}.json"
     expected = fixture.with_suffix(".expected.json")

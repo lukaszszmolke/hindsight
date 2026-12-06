@@ -395,13 +395,105 @@ def sharpe(cagr, annual_volatility):
     return value if math.isfinite(value) else None
 
 
+def add_months_clamped(day, months):
+    """Calendar date N months earlier, clamping to the last day of a shorter month."""
+    index = day.year * 12 + day.month - 1 - months
+    year, month0 = divmod(index, 12)
+    month = month0 + 1
+    last = (dt.date(year + (month == 12), month % 12 + 1, 1) - dt.timedelta(days=1)).day
+    return dt.date(year, month, min(day.day, last))
+
+
+def price_on_or_before(points, day):
+    usable = [(D(d), float(p)) for d, p in points if p is not None and math.isfinite(float(p)) and float(p) > 0 and D(d) <= day]
+    if not usable:
+        return None
+    date, value = max(usable, key=lambda p: p[0])
+    return (date, value) if (day - date).days <= MAX_PRICE_GAP_DAYS else None
+
+
+def lookback_return(points, day, months):
+    start_day = add_months_clamped(day, months)
+    start, end = price_on_or_before(points, start_day), price_on_or_before(points, day)
+    first = min((D(d) for d, p in points if p is not None and math.isfinite(float(p)) and float(p) > 0), default=None)
+    if start is None or end is None or first is None or first > start_day:
+        return None
+    return end[1] / start[1] - 1
+
+
+def select_top(candidates, day, lookback_months, top):
+    ranked = []
+    for order, candidate in enumerate(candidates):
+        value = lookback_return(candidate["points"], day, lookback_months)
+        if value is not None:
+            ranked.append((candidate["ticker"], value, order))
+    ranked.sort(key=lambda item: (-item[1], item[2]))
+    chosen = ranked[:max(0, top)]
+    weight = 1 / len(chosen) if chosen else 0
+    return [{"ticker": ticker, "weight": weight} for ticker, _, _ in chosen]
+
+
+def rotation_target(strategy, day):
+    filt = strategy.get("filter")
+    if filt:
+        test = lookback_return(filt["test"], day, strategy["lookbackMonths"])
+        hurdle = lookback_return(filt["hurdle"], day, strategy["lookbackMonths"])
+        if test is None or hurdle is None:
+            return None
+        if test <= hurdle:
+            defensive = strategy.get("defensive")
+            if defensive is None:
+                return None
+            return [{"ticker": defensive["ticker"], "weight": 1.0}]
+    return select_top(strategy["candidates"], day, strategy["lookbackMonths"], strategy["top"])
+
+
+def rotation_signals(strategy):
+    candidates = strategy["candidates"]
+    required = [c["points"] for c in candidates]
+    filt = strategy.get("filter")
+    if filt and filt["hurdle"] not in required:
+        required.append(filt["hurdle"])
+    days = sorted({D(d) for points in required for d, p in points if p is not None})
+    periods = {}
+    for day in days:
+        common = True
+        for points in required:
+            started = [D(d) for d, p in points if p is not None and math.isfinite(float(p)) and float(p) > 0]
+            if started and min(started) <= day and not any(D(d) == day and p is not None and float(p) > 0 for d, p in points):
+                common = False
+                break
+        if not common:
+            continue
+        if strategy["cadence"] == "monthly":
+            period = (day.year, day.month)
+        else:
+            period = (day.year, (day.month - 1) // 3)
+        periods[period] = day
+    out = []
+    for day in periods.values():
+        target = rotation_target(strategy, day)
+        if target:
+            out.append({"day": day, "target": target})
+    return out
+
+
 def mix_parts(variant):
+    if variant["kind"] == "strategy":
+        strategy = variant["strategy"]
+        assets = [{"ticker": c["ticker"], "points": c["points"]} for c in strategy["candidates"]]
+        defensive = strategy.get("defensive")
+        if defensive and not any(a["ticker"].upper() == defensive["ticker"].upper() for a in assets):
+            assets.append({"ticker": defensive["ticker"], "points": defensive["points"]})
+        return [(Series(a["points"]), 0.0, a["ticker"]) for a in assets] + [(None, 1.0, "__strategy_cash__")]
     total = sum(float(c["weight"]) for c in variant["components"])
-    return [(Series(c["points"]), float(c["weight"]) / total) for c in variant["components"]]
+    return [(Series(c["points"]), float(c["weight"]) / total, None) for c in variant["components"]]
 
 
 def mix_price(series, day, opening_day):
     """(price, price day) a mix component trades at on `day` (the single-asset rules)."""
+    if series is None:
+        return 1.0, day
     if day == opening_day and series.opening_price(day) is not None:
         return series.opening_price(day), day
     p = series.trade_price(day)
@@ -433,9 +525,9 @@ def common_days(parts, today):
     """Days on which every component that has started (first price on or before the day) has a price of that very
     day. Only these can rebalance: a deposit buys each component at its next price, so on any other day a purchase
     could still be pending and its units would be revalued at an older price."""
-    days = [set(s.d) for s, _ in parts]
+    days = [set(s.d) if s else set() for s, _, _ in parts]
     return sorted(d for d in set().union(*days)
-                  if d <= today and all(s.d[0] > d or d in ds for (s, _), ds in zip(parts, days)))
+                  if d <= today and all(s is None or s.d[0] > d or d in ds for (s, _, _), ds in zip(parts, days)))
 
 
 def rebalance_days(parts, first_flow, today, months):
@@ -445,7 +537,9 @@ def rebalance_days(parts, first_flow, today, months):
     out = []
     for start in period_starts(first_flow, today, months):
         held = False
-        for s, _ in parts:
+        for s, _, _ in parts:
+            if s is None:
+                continue
             if s.d[0] >= start:
                 continue
             held = True
@@ -467,56 +561,87 @@ def simulate_mix(flows, variant, today, opening_day=None):
     """-> (value, executed, shortfalls, uninvested_until, history [(day, cash[], units[])])."""
     parts = mix_parts(variant)
     n = len(parts)
-    if any(s.d[0] > today for s, _ in parts):
+    if any(s is not None and s.d[0] > today for s, _, _ in parts):
         raise PriceError("no_prices")
     if not flows:
         return 0.0, [], [], None, []
     first_flow = flows[0][0]
     cash, units = [0.0] * n, [0.0] * n
-    started = [s.d[0] <= first_flow for s, _ in parts]
-    events = [(s.d[0], 0, i) for i, (s, _) in enumerate(parts) if s.d[0] > first_flow]
+    weights = [w for _, w, _ in parts]
+    started = [s is None or s.d[0] <= first_flow for s, _, _ in parts]
+    events = [(s.d[0], 0, i, None) for i, (s, _, _) in enumerate(parts) if s is not None and s.d[0] > first_flow]
+    strategy_events = rotation_signals(variant["strategy"]) if variant["kind"] == "strategy" else []
+    events += [(e["day"], 1, None, e["target"]) for e in strategy_events if e["day"] <= today]
     rule = variant.get("rebalance")
     band = float(variant.get("band", DEFAULT_BAND)) / 100
     if rule in REBALANCE_MONTHS:
-        events += [(d, 1, None) for d in rebalance_days(parts, first_flow, today, REBALANCE_MONTHS[rule])]
+        events += [(d, 1, None, None) for d in rebalance_days(parts, first_flow, today, REBALANCE_MONTHS[rule])]
     elif rule == "threshold":
-        events += [(d, 1, None) for d in check_days(parts, first_flow, today)]
-    events += [(d, 2, a) for d, a in flows]
+        events += [(d, 1, None, None) for d in check_days(parts, first_flow, today)]
+    events += [(d, 2, a, None) for d, a in flows]
     events.sort(key=lambda e: (e[0], e[1]))
     executed, shortfalls, history = [], [], []
     uninvested_until = None
-    for day, order, data in events:
+    for day, order, data, target in events:
         if order == 0:
             s = parts[data][0]
             units[data] += cash[data] / s.p[0]
             cash[data] = 0.0
             started[data] = True
         elif order == 1:
+            if target is not None:
+                target_weights = {h["ticker"].upper(): h["weight"] for h in target}
+                weights = [target_weights.get(ticker.upper(), 0.0) if ticker else 0.0 for _, _, ticker in parts]
             # A common day: every started component has a price of the day; cash of one without prices at face value.
-            prices = [parts[i][0].opening_price(day) if started[i] else None for i in range(n)]
-            vals = [units[i] * prices[i] if started[i] else cash[i] for i in range(n)]
+            prices = [(parts[i][0].opening_price(day) if parts[i][0] else 1.0) if started[i] else None for i in range(n)]
+            vals = []
+            for i in range(n):
+                if not started[i]:
+                    vals.append(cash[i])
+                elif units[i] <= EPS:
+                    vals.append(0.0)
+                elif prices[i] is None:
+                    raise PriceError("prices_missing")
+                else:
+                    vals.append(units[i] * prices[i])
             total = sum(vals)
             if total <= EPS:
                 continue
-            if rule == "threshold" and max(abs(v / total - w) for v, (_, w) in zip(vals, parts)) <= band + BAND_TOL:
+            if target is None and rule == "threshold" and max(abs(v / total - w) for v, w in zip(vals, weights)) <= band + BAND_TOL:
                 continue
-            for i, (_, w) in enumerate(parts):
-                if started[i]:
-                    units[i] = total * w / prices[i]
+            for i, (_, _, _) in enumerate(parts):
+                allocation = total * weights[i]
+                if allocation <= EPS:
+                    units[i], cash[i] = 0.0, 0.0
+                elif started[i]:
+                    if prices[i] is None:
+                        raise PriceError("prices_missing")
+                    units[i] = allocation / prices[i]
                 else:
-                    cash[i] = total * w
+                    cash[i] = allocation
         elif data > 0:
             executed.append((day, data))
-            for i, (s, w) in enumerate(parts):
+            for i, (s, _, ticker) in enumerate(parts):
                 if started[i]:
-                    units[i] += data * w / mix_price(s, day, opening_day)[0]
+                    if weights[i] > EPS:
+                        units[i] += data * weights[i] / mix_price(s, day, opening_day)[0]
+                        if s is None:
+                            first_signal = next((event["day"].isoformat() for event in strategy_events if event["day"] > day), None)
+                            if first_signal and (uninvested_until is None or first_signal < uninvested_until):
+                                uninvested_until = first_signal
                 else:
-                    cash[i] += data * w
-                    first = s.d[0].isoformat()
-                    uninvested_until = max(uninvested_until or first, first)
+                    cash[i] += data * weights[i]
+                    if s is None:
+                        first_signal = next((event["day"].isoformat() for event in strategy_events if event["day"] > day), None)
+                        if first_signal and (uninvested_until is None or first_signal < uninvested_until):
+                            uninvested_until = first_signal
+                    else:
+                        first = s.d[0].isoformat()
+                        uninvested_until = max(uninvested_until or first, first)
         else:
-            vals = [units[i] * mix_price(s, day, opening_day)[0] if started[i] else cash[i]
-                    for i, (s, _) in enumerate(parts)]
+            vals = [cash[i] if not started[i] else 0.0 if variant["kind"] == "strategy" and units[i] <= EPS
+                    else units[i] * mix_price(s, day, opening_day)[0]
+                    for i, (s, _, _) in enumerate(parts)]
             total = sum(vals)
             if total > 0 and -data <= total * (1 + 1e-12):
                 keep = max(0.0, 1 - (-data) / total)
@@ -529,7 +654,7 @@ def simulate_mix(flows, variant, today, opening_day=None):
                     executed.append((day, -total))
                 shortfalls.append((day, -data - total))
         history.append((day, list(cash), list(units)))
-    value = sum(units[i] * s.last(today) for i, (s, _) in enumerate(parts) if units[i] > 0) + sum(cash)
+    value = sum(units[i] * (s.last(today) if s else 1.0) for i, (s, _, _) in enumerate(parts) if units[i] > 0) + sum(cash)
     return value, executed, shortfalls, uninvested_until, history
 
 
@@ -544,9 +669,9 @@ def mix_value_on(parts, history, day):
         return 0.0
     _, cash, units = state
     total = sum(cash)
-    for (s, _), u in zip(parts, units):
+    for (s, _, _), u in zip(parts, units):
         if u > 1e-12:
-            p = s.opening_price(day)
+            p = s.opening_price(day) if s else 1.0
             if p is None:
                 return None
             total += u * p
@@ -559,8 +684,8 @@ def mix_index(variant, flows, today, opening_day):
     if entry is None:
         return None
     _, _, _, _, history = simulate_mix([(entry, 1.0)], variant, today, opening_day)
-    bought = max((mix_price(s, entry, opening_day)[1] for s, _ in parts if s.d[0] <= entry), default=entry)
-    days = sorted({d for s, _ in parts for d in s.d if d > entry and bought <= d <= today})
+    bought = entry if variant["kind"] == "strategy" else max((mix_price(s, entry, opening_day)[1] for s, _, _ in parts if s is not None and s.d[0] <= entry), default=entry)
+    days = sorted({d for s, _, _ in parts if s is not None for d in s.d if d > entry and bought <= d <= today})
     index = [(entry, 1.0)]
     for d in days:
         v = mix_value_on(parts, history, d)
@@ -691,7 +816,7 @@ def run(fx):
         out["investedReal"] = sum(a * cpi_now / cpi_at(d) for d, a in flows)
     for v in fx["variants"]:
         try:
-            if v["kind"] == "mix":
+            if v["kind"] in ("mix", "strategy"):
                 value, executed, shortfalls, until, _ = simulate_mix(flows, v, today, opening_day)
                 index = mix_index(v, flows, today, opening_day)
             else:

@@ -1,6 +1,6 @@
 import { crossCheck } from '../core/flows';
 import { runDetailed } from '../core/report';
-import type { DrawdownEpisode } from '../core/drawdown';
+import type { DrawdownEpisode, IndexPoint } from '../core/drawdown';
 import { sampleDays } from '../core/simulate';
 import {
   isError,
@@ -89,6 +89,8 @@ export interface Analysis {
   diffChart: Record<string, number | string | null>[];
   /** Deepest full-resolution drawdown episodes per row key; null when its time-weighted index is unavailable. */
   drawdowns: Record<string, DrawdownEpisode[] | null>;
+  /** Full-resolution time-weighted index by row key; null when unavailable. */
+  indexes: Record<string, IndexPoint[] | null>;
 }
 
 /** A hint appears once the inflation data lag behind by this many months. */
@@ -114,6 +116,7 @@ const blank = (fatal: WarningItem | null, today: string, real: RealPortfolio, pa
   gainChart: [],
   diffChart: [],
   drawdowns: {},
+  indexes: {},
   ...partial,
 });
 
@@ -158,6 +161,48 @@ export function cumulativeOn(flows: Flow[], days: string[]): number[] {
     while (fi < flows.length && flows[fi].date <= d) cum += flows[fi++].amount;
     return cum;
   });
+}
+
+/** Build the same analysis variant from loaded benchmark data, excluding future prices. */
+export function variantForBenchmark(b: BenchmarkData, today: string): Variant | null {
+  if (b.error) return null;
+  if (b.def.kind === 'cash') return { name: b.def.name, kind: 'cash', points: [] };
+  if (b.def.kind === 'mix') {
+    if (!b.components) return null;
+    return {
+      name: b.def.name,
+      kind: 'mix',
+      points: [],
+      rebalance: b.def.rebalance ?? 'yearly',
+      ...(b.def.band !== undefined ? { band: b.def.band } : {}),
+      components: b.components.map((c) => ({ weight: c.weight, points: c.points.filter(([d]) => d <= today) })),
+    };
+  }
+  if (b.def.kind === 'strategy') {
+    if (!b.strategy) return null;
+    const strategy = b.strategy;
+    return {
+      name: b.def.name,
+      kind: 'strategy',
+      points: [],
+      strategy: {
+        ...strategy,
+        candidates: strategy.candidates.map((candidate) => ({ ...candidate, points: candidate.points.filter(([d]) => d <= today) })),
+        ...(strategy.filter
+          ? {
+              filter: {
+                ...strategy.filter,
+                test: strategy.filter.test.filter(([d]) => d <= today),
+                hurdle: strategy.filter.hurdle.filter(([d]) => d <= today),
+              },
+            }
+          : {}),
+        ...(strategy.defensive ? { defensive: { ...strategy.defensive, points: strategy.defensive.points.filter(([d]) => d <= today) } } : {}),
+      },
+    };
+  }
+  if (!b.points) return null;
+  return { name: b.def.name, kind: b.def.kind, points: b.points.filter(([d]) => d <= today) };
 }
 
 const monthIndex = (ym: string): number => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - 1;
@@ -240,24 +285,13 @@ export function analyze(input: AnalysisInput, window: Window = ALL_TIME): Analys
   const variants: Variant[] = [];
   const variantOf: (number | null)[] = [];
   input.benchmarks.forEach((b) => {
-    const missing = b.def.kind === 'mix' ? !b.components : b.def.kind !== 'cash' && !b.points;
-    if (b.error || missing) {
+    const variant = variantForBenchmark(b, today);
+    if (!variant) {
       variantOf.push(null);
       return;
     }
     variantOf.push(variants.length);
-    if (b.def.kind === 'mix') {
-      variants.push({
-        name: b.def.name,
-        kind: 'mix',
-        points: [],
-        rebalance: b.def.rebalance ?? 'yearly',
-        ...(b.def.band !== undefined ? { band: b.def.band } : {}),
-        components: (b.components ?? []).map((c) => ({ weight: c.weight, points: c.points.filter(([d]) => d <= today) })),
-      });
-      return;
-    }
-    variants.push({ name: b.def.name, kind: b.def.kind, points: (b.points ?? []).filter(([d]) => d <= today) });
+    variants.push(variant);
   });
 
   const actualValue = actualAtEnd;
@@ -287,6 +321,7 @@ export function analyze(input: AnalysisInput, window: Window = ALL_TIME): Analys
 
   const rows: Row[] = [];
   const drawdowns: Record<string, DrawdownEpisode[] | null> = { actual: det.actualDrawdowns };
+  const indexes: Record<string, IndexPoint[] | null> = { actual: det.actualIndex };
   // Executed flows per row: gain so far must subtract what each alternative actually paid in and took out
   // (an uncovered withdrawal never left it), not the real portfolio's flows.
   const executedByKey = new Map<string, Flow[]>([['actual', det.flows]]);
@@ -305,10 +340,12 @@ export function analyze(input: AnalysisInput, window: Window = ALL_TIME): Analys
     const base = { key: keys[i], name: b.def.name, kind: 'benchmark' as const, variantKind: b.def.kind };
     if (vi === null) {
       drawdowns[keys[i]] = null;
+      indexes[keys[i]] = null;
       rows.push({ ...base, result: { name: b.def.name, error: b.error ?? 'prices_unavailable' }, warnings: [], path: [] });
       return;
     }
     drawdowns[keys[i]] = det.drawdowns[vi];
+    indexes[keys[i]] = det.indexes[vi];
     const res = det.out.variants[vi];
     const warnings = isError(res) ? [] : rowWarnings(res, b.def.kind);
     if (b.staleHours !== null) warnings.push({ code: 'cache_stale', params: { hours: Math.round(b.staleHours) } });
@@ -391,5 +428,6 @@ export function analyze(input: AnalysisInput, window: Window = ALL_TIME): Analys
     gainChart,
     diffChart,
     drawdowns,
+    indexes,
   };
 }

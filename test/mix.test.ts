@@ -198,6 +198,53 @@ describe('fixed mix', () => {
   });
 });
 
+describe('strategy target weights', () => {
+  const strategy: Variant = {
+    name: 'Rotation',
+    kind: 'strategy',
+    points: [],
+    strategy: {
+      candidates: [
+        { ticker: 'A', role: 'candidate', points: [['2024-12-31', 10], ['2025-01-28', 10], ['2025-01-31', 20], ['2025-02-01', 20], ['2025-02-10', 20], ['2025-02-28', 10], ['2025-03-15', 10]] },
+        { ticker: 'B', role: 'candidate', points: [['2024-12-31', 10], ['2025-01-28', 10], ['2025-01-31', 15], ['2025-02-01', 15], ['2025-02-10', 15], ['2025-02-28', 20], ['2025-03-15', 20]] },
+      ],
+      lookbackMonths: 1,
+      top: 1,
+      cadence: 'monthly',
+    },
+  };
+
+  it('invests mid-period deposits in the current holding and changes weights on a signal', () => {
+    const r = simulateMix(
+      [
+        { date: '2025-02-01', amount: 100 },
+        { date: '2025-02-10', amount: 50 },
+        { date: '2025-03-15', amount: 25 },
+      ],
+      strategy,
+      '2025-03-15',
+    );
+    const beforeSwitch = r.history.find((h) => h.day === '2025-02-10')!;
+    expect(beforeSwitch.units[0]).toBeCloseTo(7.5, 12);
+    expect(beforeSwitch.units[1]).toBe(0);
+    const afterSwitch = r.history.find((h) => h.day === '2025-02-28')!;
+    expect(afterSwitch.units[0]).toBe(0);
+    expect(afterSwitch.units[1]).toBeCloseTo(3.75, 12);
+    expect(r.history.at(-1)?.units[1]).toBeCloseTo(5, 12);
+  });
+
+  it('caps an uncovered withdrawal at the strategy value and reports the shortfall', () => {
+    const r = simulateMix(
+      [{ date: '2025-02-01', amount: 100 }, { date: '2025-03-15', amount: -1000 }],
+      strategy,
+      '2025-03-15',
+    );
+    expect(r.shortfalls).toEqual([{ date: '2025-03-15', amount: expect.closeTo(950, 9) }]);
+    expect(r.value).toBe(0);
+    expect(r.history.at(-1)?.units.every((u) => u === 0)).toBe(true);
+  });
+});
+
 describe('mix settings', () => {
   it('reads valid mixes, recomputes the identity independent of order and case, and skips invalid ones', async () => {
     const { parseBenchmarks, mixIdentity } = await import('../src/model/settings');

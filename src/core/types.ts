@@ -1,6 +1,41 @@
-export type VariantKind = 'asset' | 'cash' | 'mix';
+export type VariantKind = 'asset' | 'cash' | 'mix' | 'strategy';
 export type Rebalance = 'monthly' | 'quarterly' | 'yearly' | 'threshold' | 'none';
 export const REBALANCE_RULES: readonly Rebalance[] = ['monthly', 'quarterly', 'yearly', 'threshold', 'none'];
+export type StrategyCadence = 'monthly' | 'quarterly';
+export type StrategyAssetRole = 'candidate' | 'hurdle' | 'defensive';
+
+/** A ticker used by a strategy definition. Candidate order is meaningful for signal ties. */
+export interface StrategyAsset {
+  name: string;
+  ticker: string;
+}
+
+export interface StrategyFilter {
+  /** Candidate ticker whose lookback return is tested against the hurdle. */
+  test: string;
+  /** Ticker whose lookback return is the minimum hurdle. */
+  hurdle: string;
+}
+
+/** Persisted, declarative parameters for a momentum rotation strategy. */
+export interface StrategyDefinition {
+  candidates: StrategyAsset[];
+  lookbackMonths: number;
+  top: number;
+  filter?: StrategyFilter;
+  defensive?: StrategyAsset;
+  cadence: StrategyCadence;
+}
+
+/** Price series inputs attached to a strategy variant at analysis time. */
+export interface StrategySeries {
+  candidates: { ticker: string; role: 'candidate'; points: PricePoint[] }[];
+  lookbackMonths: number;
+  top: number;
+  filter?: { testTicker: string; test: PricePoint[]; hurdleTicker: string; hurdle: PricePoint[] };
+  defensive?: { ticker: string; role: 'defensive'; points: PricePoint[] };
+  cadence: StrategyCadence;
+}
 /** Default drift band of the threshold rule in percentage points (Vanguard's and Portfolio Visualizer's common 5). */
 export const DEFAULT_BAND = 5;
 
@@ -23,6 +58,8 @@ export interface Variant {
   /** Threshold rule only: the allowed drift of a component's share from its weight, in percentage points
    * (default `DEFAULT_BAND`). */
   band?: number;
+  /** Strategy only: price inputs and declarative signal parameters. */
+  strategy?: StrategySeries;
 }
 
 export interface Fixture {

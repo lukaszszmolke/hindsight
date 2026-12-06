@@ -1,5 +1,5 @@
 import { Badge, Button, Carousel, CarouselContent, CarouselItem, Separator, cn } from '@wealthfolio/ui';
-import { X } from 'lucide-react';
+import { Pencil, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTexts } from './i18n';
 import { COMPACT_ICON_BUTTON } from './styles';
@@ -9,9 +9,10 @@ export interface BadgeItem {
   label: string;
   /** Line colour; null = not plotted (uncomputable). */
   color: string | null;
-  /** Title of the badge: why it is not plotted, or a mix's composition. */
+  /** Title of the badge: why it is not plotted, or the definition of a mix/strategy. */
   reason?: string;
   removable: boolean;
+  editable?: boolean;
 }
 
 /** Selected item badge exactly as on the host's Performance page: colour bar, name, remove button; the selected
@@ -21,11 +22,13 @@ function ItemBadge({
   selected,
   onSelect,
   onRemove,
+  onEdit,
 }: {
   item: BadgeItem;
   selected: boolean;
   onSelect: () => void;
   onRemove: () => void;
+  onEdit?: () => void;
 }) {
   const { t } = useTexts();
   const plotted = item.color !== null;
@@ -80,6 +83,17 @@ function ItemBadge({
           <X className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
         </Button>
       )}
+      {item.editable && onEdit && (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className={cn('hindsight-badge-edit relative transition-all duration-150', COMPACT_ICON_BUTTON, 'hover:bg-accent hover:scale-110')}
+          onClick={(e: React.MouseEvent) => { e.stopPropagation(); onEdit(); }}
+          aria-label={t('badges.edit', { name: item.label })}
+        >
+          <Pencil className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+        </Button>
+      )}
     </Badge>
   );
 }
@@ -90,19 +104,21 @@ export function BadgeRow({
   selected,
   onSelect,
   onRemove,
+  onEdit,
   add,
 }: {
   items: BadgeItem[];
   selected: string;
   onSelect: (key: string) => void;
   onRemove: (key: string) => void;
+  onEdit?: (key: string) => void;
   add: ReactNode;
 }) {
   const badges = (
     <CarouselContent className="hindsight-unclipped -ms-2">
       {items.map((item) => (
         <CarouselItem key={item.key} className="basis-auto ps-2">
-          <ItemBadge item={item} selected={selected === item.key} onSelect={() => onSelect(item.key)} onRemove={() => onRemove(item.key)} />
+          <ItemBadge item={item} selected={selected === item.key} onSelect={() => onSelect(item.key)} onRemove={() => onRemove(item.key)} onEdit={onEdit ? () => onEdit(item.key) : undefined} />
         </CarouselItem>
       ))}
     </CarouselContent>

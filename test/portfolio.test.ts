@@ -298,6 +298,7 @@ describe('loadAll: mix benchmark', () => {
       storage: { get: async (k) => store.get(k) ?? null, set: async (k, v) => void store.set(k, v) },
       nowMs: () => Date.parse('2024-01-03T12:00:00Z'),
     };
+    const period1 = `period1=${Math.floor(Date.parse('2008-12-24T00:00:00Z') / 1000)}`;
     const comps = (second: string) => [
       { name: 'S&P', ticker: 'SPY', weight: 60 },
       { name: second, ticker: second, weight: 40 },
@@ -311,8 +312,57 @@ describe('loadAll: mix benchmark', () => {
       ],
     });
     expect(urls.filter((u) => u.includes('/chart/SPY'))).toHaveLength(1);
+    expect(urls.find((u) => u.includes('/chart/SPY'))).toContain(period1);
+    expect(urls.find((u) => u.includes('/chart/GLD'))).toContain(period1);
     expect(r.benchmarks[1].error).toBeNull();
     expect(r.benchmarks[1].components?.map((c) => c.weight)).toEqual([60, 40]);
     expect(r.benchmarks[2]).toMatchObject({ error: 'ticker_unknown', components: null });
+  });
+});
+
+describe('loadAll: strategy warm-up', () => {
+  it('fetches benchmark history from 15 years back and strategy prices with lookback headroom', async () => {
+    const api = fakeApi(0);
+    api.settings.get = async () => ({ baseCurrency: 'USD', timezone: 'America/New_York' });
+    api.activities.search = async () => ({
+      data: [{ id: 'd1', accountId: 'A', activityType: 'DEPOSIT', amount: '1000', currency: 'USD', date: '2024-01-02T15:00:00Z' }] as never,
+      meta: { totalRowCount: 1 },
+    });
+    api.portfolio.getLatestValuations = async () =>
+      [{ totalValueBase: 1000, netContributionBase: 1000, valuationDate: '2024-01-03' }] as unknown as AccountValuation[];
+    const body = JSON.stringify({
+      chart: {
+        result: [{
+          meta: { currency: 'USD', exchangeTimezoneName: 'America/New_York' },
+          timestamp: [Date.parse('2024-01-02T14:30:00Z') / 1000],
+          indicators: { quote: [{ close: [10] }], adjclose: [{ adjclose: [10] }] },
+        }],
+      },
+    });
+    const urls: string[] = [];
+    const store = new Map<string, string>();
+    const deps: FetchDeps = {
+      net: { request: async (r: { url: string }) => { urls.push(r.url); return { status: 200, body, headers: {} }; } } as FetchDeps['net'],
+      storage: { get: async (k) => store.get(k) ?? null, set: async (k, v) => void store.set(k, v) },
+      nowMs: () => Date.parse('2024-01-03T12:00:00Z'),
+    };
+    const asset = (ticker: string) => ({ name: ticker, ticker });
+    const r = await loadAll(api, deps, {
+      accounts: null,
+      benchmarks: [
+        { name: 'Plain', ticker: 'PLAIN', kind: 'asset' },
+        {
+          name: 'Rotation', ticker: 'strategy:test', kind: 'strategy',
+          strategy: {
+            candidates: [asset('A'), asset('B')], lookbackMonths: 12, top: 1,
+            filter: { test: 'A', hurdle: 'H' }, defensive: asset('DEF'), cadence: 'monthly',
+          },
+        },
+      ],
+    });
+    const period1 = (day: string) => `period1=${Math.floor(Date.parse(`${day}T00:00:00Z`) / 1000)}`;
+    for (const ticker of ['A', 'B', 'H', 'DEF']) expect(urls.find((url) => url.includes(`/chart/${ticker}?`))).toContain(period1('2007-12-24'));
+    expect(urls.find((url) => url.includes('/chart/PLAIN?'))).toContain(period1('2008-12-24'));
+    expect(r.benchmarks[1].strategy?.candidates.map((candidate) => candidate.ticker)).toEqual(['A', 'B']);
   });
 });

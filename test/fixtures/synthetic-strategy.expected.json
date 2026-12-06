@@ -1,0 +1,136 @@
+{
+ "investedNominal": 1200.0,
+ "investedReal": null,
+ "cpiError": null,
+ "cpiFilled": [],
+ "mwrPeriodDays": null,
+ "variants": [
+  {
+   "name": "Filter pass",
+   "invested": 1200.0,
+   "deposits": 1400.0,
+   "withdrawals": 200.0,
+   "value": 1724.38665538244,
+   "gain": 524.38665538244,
+   "irr": 0.30453177994200764,
+   "gainReal": null,
+   "irrReal": null,
+   "shortfall": 0,
+   "shortfalls": [],
+   "uninvestedUntil": null,
+   "drawdown": {
+    "max": 0.0,
+    "peak": null,
+    "trough": null,
+    "duration": null,
+    "recovery": null
+   },
+   "cagr": 0.3067495446272608,
+   "volatility": 0.09196505654330953,
+   "sharpe": 3.3355010713531374,
+   "warnings": []
+  },
+  {
+   "name": "Filter fail",
+   "invested": 1200.0,
+   "deposits": 1400.0,
+   "withdrawals": 200.0,
+   "value": 1200.0,
+   "gain": 0.0,
+   "irr": -5.551115123125783e-17,
+   "gainReal": null,
+   "irrReal": null,
+   "shortfall": 0,
+   "shortfalls": [],
+   "uninvestedUntil": null,
+   "drawdown": {
+    "max": 0.0,
+    "peak": null,
+    "trough": null,
+    "duration": null,
+    "recovery": null
+   },
+   "cagr": 0.0,
+   "volatility": 0.0,
+   "sharpe": null,
+   "warnings": []
+  },
+  {
+   "name": "Tie goes first",
+   "invested": 1200.0,
+   "deposits": 1400.0,
+   "withdrawals": 200.0,
+   "value": 1724.38665538244,
+   "gain": 524.38665538244,
+   "irr": 0.30453177994200764,
+   "gainReal": null,
+   "irrReal": null,
+   "shortfall": 0,
+   "shortfalls": [],
+   "uninvestedUntil": null,
+   "drawdown": {
+    "max": 0.0,
+    "peak": null,
+    "trough": null,
+    "duration": null,
+    "recovery": null
+   },
+   "cagr": 0.3067495446272608,
+   "volatility": 0.09196505654330953,
+   "sharpe": 3.3355010713531374,
+   "warnings": []
+  },
+  {
+   "name": "Short candidate excluded",
+   "invested": 1200.0,
+   "deposits": 1400.0,
+   "withdrawals": 200.0,
+   "value": 1768.9659694846564,
+   "gain": 568.9659694846564,
+   "irr": 0.32907932694575337,
+   "gainReal": null,
+   "irrReal": null,
+   "shortfall": 0,
+   "shortfalls": [],
+   "uninvestedUntil": "2025-05-31",
+   "drawdown": {
+    "max": 0.0,
+    "peak": null,
+    "trough": null,
+    "duration": null,
+    "recovery": null
+   },
+   "cagr": 0.3302061328944943,
+   "volatility": 0.1257776643240449,
+   "sharpe": 2.6253161455103347,
+   "warnings": [
+    "late_start"
+   ]
+  },
+  {
+   "name": "Top two equal weight",
+   "invested": 1200.0,
+   "deposits": 1400.0,
+   "withdrawals": 200.0,
+   "value": 1640.7849677380177,
+   "gain": 440.7849677380177,
+   "irr": 0.2579973170490396,
+   "gainReal": null,
+   "irrReal": null,
+   "shortfall": 0,
+   "shortfalls": [],
+   "uninvestedUntil": null,
+   "drawdown": {
+    "max": 0.0,
+    "peak": null,
+    "trough": null,
+    "duration": null,
+    "recovery": null
+   },
+   "cagr": 0.25965827314501677,
+   "volatility": 0.07760323585086312,
+   "sharpe": 3.345972243271204,
+   "warnings": []
+  }
+ ]
+}

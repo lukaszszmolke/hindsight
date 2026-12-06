@@ -36,6 +36,22 @@
 - A mix is identified by `mix:<TICKER*weight, sorted>|<rule>[:<threshold>]`, so equal compositions are the
   same mix.
 
+## Strategy rotation
+
+- Momentum is the total return of Yahoo adjusted closes converted to the selected base currency, from the
+  signal date back by the configured whole-month lookback. A candidate without a usable price for the full
+  lookback is excluded from that signal.
+- Monthly and quarterly signals are evaluated at the close of the last common trading day in each period.
+  Only prices dated on or before that day are used, and the selected allocation is executed at that same
+  close. The latest signal on or before a cash-flow date supplies the holding bought or sold by that flow.
+- The highest-return candidates are selected up to the configured top N and held at equal weights. Equal
+  returns are ordered by the candidate order in the saved definition.
+- When an absolute filter is configured, its test asset's lookback return must exceed the hurdle asset's
+  return. A tie or a lower return holds the defensive asset at 100%; a passing filter uses relative selection.
+- Candidate and hurdle history is fetched from the comparison-window start minus the lookback so the first
+  in-window flow can use the signal already in force. Strategy lines otherwise share the mix simulator and
+  reporting model.
+
 ## Returns
 
 - Money-weighted return (MWR) is the XIRR, annualised from 365 days on, otherwise over the period.

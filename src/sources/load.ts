@@ -1,8 +1,9 @@
 import { normalizeCurrency } from '../core/currency';
 import { addDays, toDay } from '../core/dates';
+import { lookbackDate } from '../core/rotation';
 import { deriveFlows, isPosted, type FlowsResult } from '../core/flows';
 import { Series } from '../core/series';
-import type { PricePoint } from '../core/types';
+import type { PricePoint, StrategySeries } from '../core/types';
 import { countryById, defaultCountry } from '../model/countries';
 import type { AddonSettings, BenchmarkDef } from '../model/settings';
 import { FxRates, toBase } from './fx';
@@ -25,6 +26,8 @@ export interface BenchmarkData {
   staleHours: number | null;
   /** Mix only: each component's prices in base currency with its weight (percent); null on an error. */
   components?: { weight: number; points: PricePoint[] }[] | null;
+  /** Strategy only: candidate, filter and defensive price series in base currency. */
+  strategy?: StrategySeries | null;
 }
 
 export interface CpiData {
@@ -65,9 +68,19 @@ export async function loadAll(
     const d = toDay(a.date, real.timeZone);
     return m === null || d < m ? d : m;
   }, null);
+  const maxLookback = settings.benchmarks.reduce(
+    (max, benchmark) => benchmark.kind === 'strategy' ? Math.max(max, benchmark.strategy?.lookbackMonths ?? 0) : max,
+    0,
+  );
+  const extendedStart = firstActivity
+    ? [firstActivity, lookbackDate(real.asOf ?? firstActivity, 180)].sort()[0]
+    : null;
+  const fxAnchor = extendedStart && maxLookback > 0
+    ? lookbackDate(extendedStart, maxLookback)
+    : extendedStart ?? real.asOf ?? '2000-01-01';
   // The CPI country is always automatic (Wealthfolio time zone, else base currency).
   const country = defaultCountry(real.timeZone, base);
-  const fx = new FxRates(deps, base, addDays(firstActivity ?? real.asOf ?? '2000-01-01', -10));
+  const fx = new FxRates(deps, base, addDays(fxAnchor, -10));
 
   // Preload exchange rates for bookings and Wealthfolio quotes in a foreign currency.
   onProgress?.('fx');
@@ -101,17 +114,18 @@ export async function loadAll(
   if (!first) {
     return { real, flows, benchmarks: [], country, cpi: null, cpiError: null, fxStaleHours: fx.staleHours() };
   }
+  const historyStart = [first, lookbackDate(real.asOf ?? first, 180)].sort()[0];
 
   onProgress?.('benchmarks');
   // One fetch per ticker, shared by single assets and mix components.
   const seriesMemo = new Map<string, Promise<Omit<BenchmarkData, 'def'>>>();
-  const tickerData = (ticker: string): Promise<Omit<BenchmarkData, 'def'>> => {
-    const key = ticker.toUpperCase();
+  const tickerData = (ticker: string, from = historyStart): Promise<Omit<BenchmarkData, 'def'>> => {
+    const key = `${ticker.toUpperCase()}|${from}`;
     let p = seriesMemo.get(key);
     if (!p) {
       p = (async () => {
         try {
-          const r = await fetchYahooSeries(deps, ticker, first);
+          const r = await fetchYahooSeries(deps, ticker, from);
           const conv = await toBase(fx, r.points, r.currency);
           return {
             points: conv.error ? null : conv.points,
@@ -141,6 +155,56 @@ export async function loadAll(
         error: null,
         staleHours: stale.length > 0 ? Math.max(...stale) : null,
         components: (def.components ?? []).map((c, i) => ({ weight: c.weight, points: parts[i].points as PricePoint[] })),
+      };
+    }
+    if (def.kind === 'strategy') {
+      const definition = def.strategy;
+      if (!definition) return { ...none, error: 'prices_unavailable', strategy: null };
+      const from = lookbackDate(historyStart, definition.lookbackMonths);
+      const tickers = [
+        ...definition.candidates.map((candidate) => candidate.ticker),
+        ...(definition.filter ? [definition.filter.hurdle] : []),
+        ...(definition.defensive ? [definition.defensive.ticker] : []),
+      ];
+      const unique = [...new Map(tickers.map((ticker) => [ticker.toUpperCase(), ticker])).values()];
+      const loaded = await Promise.all(unique.map(async (ticker) => [ticker.toUpperCase(), await tickerData(ticker, from)] as const));
+      const data = new Map(loaded);
+      const failed = loaded.find(([, part]) => part.error !== null || part.points === null);
+      if (failed) return { ...none, error: failed[1].error ?? 'prices_unavailable', strategy: null };
+      const pointsFor = (ticker: string): PricePoint[] => (data.get(ticker.toUpperCase())?.points ?? []) as PricePoint[];
+      const parts = loaded.map(([, part]) => part);
+      const stale = parts.map((part) => part.staleHours).filter((hours): hours is number => hours !== null);
+      const candidates = definition.candidates.map((candidate) => ({
+        ticker: candidate.ticker,
+        role: 'candidate' as const,
+        points: pointsFor(candidate.ticker),
+      }));
+      const strategy = {
+        candidates,
+        lookbackMonths: definition.lookbackMonths,
+        top: definition.top,
+        cadence: definition.cadence,
+        ...(definition.filter
+          ? {
+              filter: {
+                testTicker: definition.filter.test,
+                test: pointsFor(definition.filter.test),
+                hurdleTicker: definition.filter.hurdle,
+                hurdle: pointsFor(definition.filter.hurdle),
+              },
+            }
+          : {}),
+        ...(definition.defensive
+          ? { defensive: { ticker: definition.defensive.ticker, role: 'defensive' as const, points: pointsFor(definition.defensive.ticker) } }
+          : {}),
+      };
+      const firstDay = parts.map((part) => part.firstDay).filter((day): day is string => day !== null).sort()[0] ?? null;
+      return {
+        ...none,
+        error: null,
+        firstDay,
+        staleHours: stale.length > 0 ? Math.max(...stale) : null,
+        strategy,
       };
     }
     return { def, ...(await tickerData(def.ticker)) };

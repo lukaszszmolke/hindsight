@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeCurrency } from '../src/core/currency';
 import { countryById, countryFromTimeZone, countryName, defaultCountry, COUNTRIES } from '../src/model/countries';
-import { DEFAULT_BENCHMARKS, parseBenchmarks } from '../src/model/settings';
+import { DEFAULT_BENCHMARKS, parseBenchmarks, strategyIdentity, validStrategy } from '../src/model/settings';
 import { searchHits } from '../src/model/search';
 import { FxRates, toBase } from '../src/sources/fx';
 import { DataError, HOUR_MS, storageKey, type FetchDeps } from '../src/sources/http';
@@ -274,6 +274,31 @@ describe('settings', () => {
   });
   it('international default list', () => {
     expect(DEFAULT_BENCHMARKS.map((b) => b.ticker)).toEqual(['BTC-USD', 'ETH-USD', 'URTH', 'ACWI', 'SPY', 'GLD', '']);
+  });
+  it('validates, identifies and round-trips strategy definitions', async () => {
+    const strategy = {
+      candidates: [{ name: 'World', ticker: 'URTH' }, { name: 'EM', ticker: 'EEM' }],
+      lookbackMonths: 12,
+      top: 1,
+      filter: { test: 'URTH', hurdle: 'SHY' },
+      defensive: { name: 'Short Treasuries', ticker: 'SHY' },
+      cadence: 'monthly' as const,
+    };
+    expect(validStrategy(strategy)).toEqual(strategy);
+    expect(validStrategy({ ...strategy, candidates: [strategy.candidates[0], { name: 'world', ticker: ' urth ' }] })).toBeNull();
+    expect(validStrategy({ ...strategy, top: 3 })).toBeNull();
+    expect(validStrategy({ ...strategy, defensive: undefined })).toBeNull();
+    expect(strategyIdentity({ ...strategy, candidates: [{ name: 'x', ticker: ' urth ' }, { name: 'y', ticker: 'eem' }] })).toBe(
+      strategyIdentity(strategy),
+    );
+    expect(strategyIdentity({ ...strategy, candidates: [...strategy.candidates].reverse() })).not.toBe(strategyIdentity(strategy));
+
+    const store = new Map<string, string>();
+    const storage = { get: async (key: string) => store.get(key) ?? null, set: async (key: string, value: string) => void store.set(key, value) };
+    const { saveSettings } = await import('../src/sources/settingsStore');
+    await saveSettings(storage, { benchmarks: [{ name: 'Rotation', ticker: 'ignored', kind: 'strategy', strategy }] });
+    const loaded = await loadSettings(storage);
+    expect(loaded.benchmarks).toEqual([{ name: 'Rotation', ticker: strategyIdentity(strategy), kind: 'strategy', strategy }]);
   });
   it('old keys (tax, inflation) are ignored; range defaults to ALL', async () => {
     const store = new Map<string, string>([

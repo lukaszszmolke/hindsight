@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { daysBetween } from '../src/core/dates';
 import { isError, type Fixture, type Report, type RunOutput } from '../src/core/types';
-import { analyze, type AnalysisInput } from '../src/model/analysis';
+import { analyze, type AnalysisInput, variantForBenchmark } from '../src/model/analysis';
 import type { RealPortfolio } from '../src/sources/portfolio';
+import type { BenchmarkData } from '../src/sources/load';
 
 const read = <T>(n: string): T => JSON.parse(readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8')) as T;
 const fx = read<Fixture>('synthetic.json');
@@ -77,16 +78,59 @@ describe('analyze', () => {
     expect(a.chart[a.chart.length - 1].net).toBeCloseTo(a.investedNominal, 6);
   });
 
+  it('reports strategy rows with the same metric set as mix rows', () => {
+    const base = input();
+    const source = base.benchmarks.filter((b) => b.points !== null).slice(0, 2);
+    const candidates = source.map((b, i) => ({ ticker: `C${i}`, role: 'candidate' as const, points: b.points! }));
+    const mixData: BenchmarkData = {
+      def: {
+        name: 'Static mix', ticker: 'mix:test', kind: 'mix',
+        components: source.map((_, i) => ({ name: `C${i}`, ticker: `C${i}`, weight: 50 })),
+        rebalance: 'monthly',
+      },
+      points: null, currency: null, firstDay: null, error: null, staleHours: null,
+      components: source.map((b) => ({ weight: 50, points: b.points! })),
+    };
+    const strategyData: BenchmarkData = {
+      def: {
+        name: 'Rotation', ticker: 'strategy:test', kind: 'strategy',
+        strategy: { candidates: candidates.map((c) => ({ name: c.ticker, ticker: c.ticker })), lookbackMonths: 1, top: 1, cadence: 'monthly' },
+      },
+      points: null, currency: null, firstDay: null, error: null, staleHours: null,
+      strategy: { candidates, lookbackMonths: 1, top: 1, cadence: 'monthly' },
+    };
+    const result = analyze({ ...base, benchmarks: [...base.benchmarks, mixData, strategyData] });
+    const mixRow = result.rows.find((row) => row.name === 'Static mix')!;
+    const strategyRow = result.rows.find((row) => row.name === 'Rotation')!;
+    expect(isError(mixRow.result)).toBe(false);
+    expect(isError(strategyRow.result)).toBe(false);
+    if (isError(mixRow.result) || isError(strategyRow.result)) return;
+    for (const key of ['invested', 'value', 'gain', 'irr', 'drawdown', 'cagr', 'volatility', 'sharpe'] as const) {
+      expect(strategyRow.result).toHaveProperty(key);
+      expect(mixRow.result).toHaveProperty(key);
+    }
+    expect(strategyRow.path.length).toBeGreaterThan(0);
+  });
+
   it('keeps full-resolution drawdown episodes keyed by each selectable result line', () => {
     const a = analyze(input());
     const rising = a.rows.find((row) => row.kind === 'benchmark' && row.name === 'Rising');
     const risingReport = rising?.result as Report;
+    expect(a.indexes[rising!.key]).toEqual(expect.arrayContaining([expect.arrayContaining([expect.any(String), expect.any(Number)])]));
     expect(a.drawdowns[rising!.key]?.[0]).toMatchObject({
       depth: risingReport.drawdown?.max,
       peak: risingReport.drawdown?.peak,
       trough: risingReport.drawdown?.trough,
     });
     expect(a.drawdowns.actual).toBeNull();
+    expect(a.indexes.actual).toBeNull();
+  });
+
+  it('builds shared variants with future points clamped to the analysis end', () => {
+    const source = input().benchmarks.find((b) => b.def.name === 'Rising')!;
+    const variant = variantForBenchmark({ ...source, points: [...(source.points ?? []), ['2027-01-01', 999]] }, fx.today);
+    expect(variant?.points.at(-1)?.[0]).toBe(fx.today);
+    expect(variant?.points.some(([day]) => day > fx.today)).toBe(false);
   });
 
   it('keeps markers on actual booking days, including same-day flows netting to zero', () => {

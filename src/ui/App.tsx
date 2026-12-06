@@ -42,6 +42,8 @@ import { MetricStrip } from './MetricStrip';
 import { ComparisonCard } from './ResultTable';
 import { stripSections } from './strip';
 import { seriesColor } from './styles';
+import { strategyPreviewText } from './StrategyDialog';
+import { StrategyDialog } from './StrategyDialog';
 import { HowItWorks, WarningsButton } from './Toolbar';
 import type { ViewMode } from './viewModel';
 
@@ -82,6 +84,7 @@ function Comparison() {
   const [markers, setMarkers] = useState(false);
   const [drawdownBands, setDrawdownBands] = useState(false);
   const [chartMode, setChartMode] = useState<ChartMode>('value');
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
 
   // Every selector saves right away (as the host persists its selections); the page shows the new state at once.
   // Only once the stored settings are loaded (the selectors are disabled before), so a late load cannot overwrite
@@ -148,6 +151,7 @@ function Comparison() {
   // new data load, the badges already show the new list, and removing works by identity, never by position.
   const benchmarks = useMemo(() => settings?.benchmarks ?? [], [settings]);
   const keys = useMemo(() => benchKeys(benchmarks), [benchmarks]);
+  const editingStrategy = editingIndex === null ? null : benchmarks[editingIndex] ?? null;
   const colors = useMemo(() => {
     const m = new Map<string, string>([['actual', 'var(--foreground)']]);
     // Cash is the zero-return baseline: neutral like the net-in line, leaving the palette to assets and mixes.
@@ -170,16 +174,19 @@ function Comparison() {
         color: r && !err ? (colors.get(keys[i]) ?? null) : null,
         reason: err
           ? t('table.notComputable', { reason: codeText(t, fmt, err) })
-          : b.kind === 'mix'
-            ? t('mix.composition', {
+            : b.kind === 'mix'
+              ? t('mix.composition', {
                 parts: (b.components ?? []).map((c) => `${c.weight}% ${c.name || c.ticker}`).join(' / '),
                 rebalance:
                   b.rebalance === 'threshold'
                     ? t('mix.rebalanceAt', { band: b.band ?? DEFAULT_BAND })
                     : t(`mix.rebalance_${b.rebalance ?? 'yearly'}`),
               })
+              : b.kind === 'strategy' && b.strategy
+                ? strategyPreviewText(b.strategy, (key, values) => t(key, values))
             : undefined,
         removable: true,
+        editable: b.kind === 'strategy',
       };
     }),
   ];
@@ -188,6 +195,16 @@ function Comparison() {
     if (selected === key) setSelected('actual');
   };
   const addBench = (b: BenchmarkDef): void => update({ benchmarks: [...benchmarks, b] });
+  const editBench = (key: string): void => {
+    const index = keys.indexOf(key);
+    if (index >= 0 && benchmarks[index]?.kind === 'strategy') setEditingIndex(index);
+  };
+  const saveEditedStrategy = (benchmark: BenchmarkDef): void => {
+    if (editingIndex === null) return;
+    const next = benchmarks.map((item, index) => index === editingIndex ? benchmark : item);
+    update({ benchmarks: next });
+    if (selected === keys[editingIndex]) setSelected(benchKeys(next)[editingIndex]);
+  };
 
   const busy = settingsQ.isLoading || accountsQ.isLoading || (blocked.length === 0 && !loaded && dataQ.isFetching);
   // A failed background refresh (back to the tab during a network gap) keeps the last result on screen, as the
@@ -289,7 +306,17 @@ function Comparison() {
                 selected={selectedKey}
                 onSelect={setSelected}
                 onRemove={removeBench}
+                onEdit={editBench}
                 add={<BenchmarkPicker existing={benchmarks} onAdd={addBench} />}
+              />
+            )}
+            {settings && (
+              <StrategyDialog
+                open={editingIndex !== null}
+                onOpenChange={(open) => { if (!open) setEditingIndex(null); }}
+                initial={editingStrategy}
+                existing={benchmarks.filter((_, index) => index !== editingIndex)}
+                onAdd={saveEditedStrategy}
               />
             )}
             {analysis?.fatal && [analysis.fatal, ...analysis.moreFatal].map((w) => <Notice key={w.code} w={w} fmt={fmt} />)}

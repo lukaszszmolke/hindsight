@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { DEFAULT_BENCHMARKS, type BenchmarkDef } from '../model/settings';
 import { useTexts } from './i18n';
 import { MixDialog } from './MixDialog';
+import { StrategyDialog } from './StrategyDialog';
 import { COMPACT_ICON_BUTTON } from './styles';
 import { useTickerSearch } from './useTickerSearch';
 
@@ -40,12 +41,14 @@ export function PickerCommand({
   onPick,
   mobile,
   onMix,
+  onStrategy,
   assetsOnly = false,
 }: {
   existing: BenchmarkDef[];
   onPick: (b: BenchmarkDef) => void;
   mobile: boolean;
   onMix?: () => void;
+  onStrategy?: () => void;
   assetsOnly?: boolean;
 }) {
   const { t } = useTexts();
@@ -123,6 +126,17 @@ export function PickerCommand({
             </CommandItem>
           </CommandGroup>
         )}
+        {onStrategy && q === '' && (
+          <CommandGroup heading={t('strategy.group')} className={STICKY_HEADING}>
+            <CommandItem value="strategy:new" className={item} onSelect={onStrategy}>
+              <TrendingUp className="me-1 h-4 w-4" />
+              <div className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">{t('strategy.create')}</span>
+                <span className="text-muted-foreground text-xs">{t('strategy.createInfo')}</span>
+              </div>
+            </CommandItem>
+          </CommandGroup>
+        )}
         {search.status === 'error' && <p className="text-destructive px-3 py-2 text-xs">{t('picker.searchFailed')}</p>}
         {manual && (
           <CommandGroup heading={t('picker.manual')} className={STICKY_HEADING}>
@@ -148,6 +162,7 @@ export function BenchmarkPicker({ existing, onAdd }: { existing: BenchmarkDef[];
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
   const [mixOpen, setMixOpen] = useState(false);
+  const [strategyOpen, setStrategyOpen] = useState(false);
   const pick = (b: BenchmarkDef): void => {
     onAdd(b);
     setOpen(false);
@@ -156,11 +171,17 @@ export function BenchmarkPicker({ existing, onAdd }: { existing: BenchmarkDef[];
     setOpen(false);
     setMixOpen(true);
   };
+  const startStrategy = (): void => {
+    setOpen(false);
+    setStrategyOpen(true);
+  };
   const mixDialog = <MixDialog open={mixOpen} onOpenChange={setMixOpen} existing={existing} onAdd={onAdd} />;
+  const strategyDialog = <StrategyDialog open={strategyOpen} onOpenChange={setStrategyOpen} existing={existing} onAdd={onAdd} />;
   if (isMobile) {
     return (
       <>
       {mixDialog}
+      {strategyDialog}
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger
           render={
@@ -178,7 +199,7 @@ export function BenchmarkPicker({ existing, onAdd }: { existing: BenchmarkDef[];
           <SheetHeader className="border-border border-b px-6 py-4">
             <SheetTitle>{t('picker.add')}</SheetTitle>
           </SheetHeader>
-          {open && <PickerCommand existing={existing} onPick={pick} mobile onMix={startMix} />}
+          {open && <PickerCommand existing={existing} onPick={pick} mobile onMix={startMix} onStrategy={startStrategy} />}
         </SheetContent>
       </Sheet>
       </>
@@ -187,6 +208,7 @@ export function BenchmarkPicker({ existing, onAdd }: { existing: BenchmarkDef[];
   return (
     <>
     {mixDialog}
+    {strategyDialog}
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
@@ -205,7 +227,7 @@ export function BenchmarkPicker({ existing, onAdd }: { existing: BenchmarkDef[];
         {t('picker.add')}
       </PopoverTrigger>
       <PopoverContent className="w-87.5 p-0" align="start">
-        {open && <PickerCommand existing={existing} onPick={pick} mobile={false} onMix={startMix} />}
+        {open && <PickerCommand existing={existing} onPick={pick} mobile={false} onMix={startMix} onStrategy={startStrategy} />}
       </PopoverContent>
     </Popover>
     </>

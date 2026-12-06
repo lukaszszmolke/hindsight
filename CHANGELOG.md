@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Add per-line CAGR, annual volatility and Sharpe metrics, drawdown recovery details, and optional drawdown-period chart bands.
+- Add configurable momentum-rotation benchmarks with monthly or quarterly signals, optional absolute filters, and GEM / Top-1 presets.
 
 ## 0.4.5 (2026-11-26)
 

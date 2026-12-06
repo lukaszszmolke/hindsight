@@ -3,7 +3,8 @@
 **Would a different investment have done better with your money?**
 
 A [Wealthfolio](https://wealthfolio.app) addon that replays your actual deposits and withdrawals in an index
-ETF, Bitcoin, any Yahoo Finance ticker or a fixed mix, and shows how much more or less you would have gained.
+ETF, Bitcoin, any Yahoo Finance ticker, a fixed mix or a momentum-rotation strategy, and shows how much more or
+less you would have gained.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
@@ -17,6 +18,7 @@ ETF, Bitcoin, any Yahoo Finance ticker or a fixed mix, and shows how much more o
 - **Charts** of each line's value, or of its lead or gap over your portfolio.
 - **Max drawdown** per line.
 - **Mixes** of 2–5 assets, rebalanced monthly, quarterly, yearly or at a drift threshold.
+- **Momentum rotation strategies** with configurable candidates, lookback, top-N selection and an optional defensive filter.
 - English and German, in Wealthfolio's number format.
 
 ## Install

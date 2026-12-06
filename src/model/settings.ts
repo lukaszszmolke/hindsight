@@ -1,4 +1,12 @@
-import { DEFAULT_BAND, REBALANCE_RULES, type Rebalance, type VariantKind } from '../core/types';
+import {
+  DEFAULT_BAND,
+  REBALANCE_RULES,
+  type Rebalance,
+  type StrategyCadence,
+  type StrategyDefinition,
+  type StrategyFilter,
+  type VariantKind,
+} from '../core/types';
 import { DEFAULT_RANGE, type RangeSetting } from './range';
 
 export interface MixComponent {
@@ -19,6 +27,8 @@ export interface BenchmarkDef {
   rebalance?: Rebalance;
   /** Threshold rule only: allowed drift in percentage points (`validBand`). */
   band?: number;
+  /** Strategy only: declarative rotation parameters. */
+  strategy?: StrategyDefinition;
 }
 
 export const MIX_MIN = 2;
@@ -54,6 +64,75 @@ export function validMix(components: MixComponent[]): MixComponent[] | null {
   }
   const sum = components.reduce((s, c) => s + c.weight, 0);
   return Math.abs(sum - 100) <= MIX_SUM_TOL ? components.map((c) => ({ ...c, ticker: c.ticker.trim() })) : null;
+}
+
+/** Canonical identity preserves candidate order (the tie-break rule) but ignores ticker case and whitespace. */
+export function strategyIdentity(strategy: StrategyDefinition): string {
+  const candidates = strategy.candidates.map((asset) => asset.ticker.trim().toUpperCase()).join(',');
+  const filter = strategy.filter
+    ? `|filter:${strategy.filter.test.trim().toUpperCase()}>${strategy.filter.hurdle.trim().toUpperCase()}`
+    : '';
+  const defensive = strategy.defensive ? `|def:${strategy.defensive.ticker.trim().toUpperCase()}` : '';
+  return `strategy:${candidates}|${strategy.lookbackMonths}|${strategy.top}${filter}${defensive}|${strategy.cadence}`;
+}
+
+function strategyAsset(value: unknown): value is { name?: string; ticker: string } {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const asset = value as Record<string, unknown>;
+  return typeof asset.ticker === 'string' && asset.ticker.trim() !== '' &&
+    (typeof asset.name === 'string' || asset.name === undefined);
+}
+
+/** A normalized strategy definition, or null when its parameters cannot be simulated safely. */
+export function validStrategy(value: unknown): StrategyDefinition | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  if (!Array.isArray(raw.candidates) || raw.candidates.length < 2) return null;
+  if (!Number.isSafeInteger(raw.lookbackMonths) || (raw.lookbackMonths as number) < 1) return null;
+  if (!Number.isSafeInteger(raw.top) || (raw.top as number) < 1 || (raw.top as number) > raw.candidates.length) return null;
+  if (raw.cadence !== 'monthly' && raw.cadence !== 'quarterly') return null;
+
+  const candidates: StrategyDefinition['candidates'] = [];
+  const seen = new Set<string>();
+  for (const item of raw.candidates) {
+    if (!strategyAsset(item)) return null;
+    const ticker = item.ticker.trim();
+    const key = ticker.toUpperCase();
+    if (seen.has(key)) return null;
+    seen.add(key);
+    candidates.push({ name: typeof item.name === 'string' ? item.name.trim() : ticker, ticker });
+  }
+
+  let filter: StrategyFilter | undefined;
+  if (raw.filter !== undefined) {
+    if (typeof raw.filter !== 'object' || raw.filter === null || Array.isArray(raw.filter)) return null;
+    const f = raw.filter as Record<string, unknown>;
+    if (typeof f.test !== 'string' || typeof f.hurdle !== 'string' || !f.test.trim() || !f.hurdle.trim()) return null;
+    const test = f.test.trim();
+    if (!seen.has(test.toUpperCase())) return null;
+    filter = { test, hurdle: f.hurdle.trim() };
+    if (!strategyAsset(raw.defensive)) return null;
+  } else if (raw.defensive !== undefined && !strategyAsset(raw.defensive)) {
+    return null;
+  }
+
+  let defensive: StrategyDefinition['defensive'];
+  if (raw.defensive !== undefined) {
+    if (!strategyAsset(raw.defensive)) return null;
+    defensive = {
+      name: typeof raw.defensive.name === 'string' ? raw.defensive.name.trim() : raw.defensive.ticker.trim(),
+      ticker: raw.defensive.ticker.trim(),
+    };
+  }
+
+  return {
+    candidates,
+    lookbackMonths: raw.lookbackMonths as number,
+    top: raw.top as number,
+    ...(filter ? { filter } : {}),
+    ...(defensive ? { defensive } : {}),
+    cadence: raw.cadence as StrategyCadence,
+  };
 }
 
 export interface AddonSettings {
@@ -113,6 +192,13 @@ function parseMix(b: Record<string, unknown>): BenchmarkDef | null {
   return { name: b.name, ticker: mixIdentity(components, rebalance, band), kind: 'mix', components, rebalance, band };
 }
 
+function parseStrategy(b: Record<string, unknown>): BenchmarkDef | null {
+  if (typeof b.name !== 'string') return null;
+  const strategy = validStrategy(b.strategy);
+  if (!strategy) return null;
+  return { name: b.name, ticker: strategyIdentity(strategy), kind: 'strategy', strategy };
+}
+
 /** Reads `{name, ticker, kind}` and mixes; older entries with `taxClass` are migrated (cash -> cash, else asset).
  * Note: versions before mixes skip them when reading and drop them for good once they save the list again. */
 export function parseBenchmarks(v: unknown): BenchmarkDef[] {
@@ -122,6 +208,11 @@ export function parseBenchmarks(v: unknown): BenchmarkDef[] {
     if (isObj(b) && b.kind === 'mix') {
       const m = parseMix(b);
       if (m) out.push(m);
+      continue;
+    }
+    if (isObj(b) && b.kind === 'strategy') {
+      const strategy = parseStrategy(b);
+      if (strategy) out.push(strategy);
       continue;
     }
     if (!isObj(b) || typeof b.name !== 'string') continue;

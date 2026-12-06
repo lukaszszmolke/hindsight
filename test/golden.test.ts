@@ -6,7 +6,7 @@ import type { Fixture, RunOutput } from '../src/core/types';
 
 const read = <T>(name: string): T => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8')) as T;
 
-describe.each(['synthetic', 'synthetic-edge', 'synthetic-window', 'synthetic-short', 'synthetic-mix'])('golden test %s against reference/oracle.py', (name) => {
+describe.each(['synthetic', 'synthetic-edge', 'synthetic-window', 'synthetic-short', 'synthetic-mix', 'synthetic-strategy'])('golden test %s against reference/oracle.py', (name) => {
   const fx = read<Fixture>(`${name}.json`);
   const want = read<RunOutput>(`${name}.expected.json`);
   const got = run(fx);
@@ -15,7 +15,7 @@ describe.each(['synthetic', 'synthetic-edge', 'synthetic-window', 'synthetic-sho
     expect(compareRuns(got, want)).toEqual([]);
   });
 
-  it.skipIf(name === 'synthetic-window' || name === 'synthetic-short')('covers error, shortfall and late start', () => {
+  it.skipIf(name === 'synthetic-window' || name === 'synthetic-short' || name === 'synthetic-strategy')('covers error, shortfall and late start', () => {
     expect(want.variants.some((v) => 'error' in v)).toBe(true);
     const warnings = want.variants.flatMap((v) => ('warnings' in v ? v.warnings : []));
     expect(warnings).toContain('withdrawal_uncovered');

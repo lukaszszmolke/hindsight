@@ -8,6 +8,7 @@ Usage: python3 -I make_fixture.py main > synthetic.json
 """
 
 import datetime as dt
+import calendar
 import json
 import math
 import sys
@@ -259,5 +260,61 @@ def mix():
     return fx
 
 
+def strategy():
+    """Compact rotation golden cases for absolute-filter paths, ties, short history and equal-weight top N."""
+    dates = []
+    year, month = 2023, 12
+    for _ in range(21):
+        dates.append((dt.date(year, month, calendar.monthrange(year, month)[1])).isoformat())
+        month += 1
+        if month == 13:
+            year, month = year + 1, 1
+
+    def points(values, start=0):
+        return [[day, value] for day, value in zip(dates[start:], values)]
+
+    a = points([100 + 3 * i for i in range(len(dates))])
+    b = points([100 + 2 * i for i in range(len(dates))])
+    hurdle = points([100 + i for i in range(len(dates))])
+    defensive = points([100] * len(dates))
+    young = points([100 + 5 * i for i in range(len(dates) - 17)], 17)
+
+    def candidate(ticker, series):
+        return {"ticker": ticker, "role": "candidate", "points": series}
+
+    def rotation(name, candidates, top=1, filter_=None, defensive_=None):
+        return {
+            "name": name,
+            "kind": "strategy",
+            "strategy": {
+                "candidates": candidates,
+                "lookbackMonths": 1,
+                "top": top,
+                "cadence": "monthly",
+                **({"filter": filter_} if filter_ else {}),
+                **({"defensive": {"ticker": "DEF", "role": "defensive", "points": defensive_}} if defensive_ else {}),
+            },
+        }
+
+    fx = {
+        "today": dates[-1],
+        "flows": [
+            {"date": "2024-03-25", "amount": 1000.0},
+            {"date": "2024-09-25", "amount": 300.0},
+            {"date": "2025-02-25", "amount": -200.0},
+            {"date": "2025-06-25", "amount": 100.0},
+        ],
+        "variants": [
+            rotation("Filter pass", [candidate("A", a), candidate("B", b)], filter_={"testTicker": "A", "test": a, "hurdleTicker": "H", "hurdle": hurdle}, defensive_=defensive),
+            rotation("Filter fail", [candidate("A", a), candidate("B", b)], filter_={"testTicker": "H", "test": hurdle, "hurdleTicker": "A", "hurdle": a}, defensive_=defensive),
+            rotation("Tie goes first", [candidate("A", a), candidate("A2", a)]),
+            rotation("Short candidate excluded", [candidate("A", a), candidate("YOUNG", young)]),
+            rotation("Top two equal weight", [candidate("A", a), candidate("B", b)], top=2),
+        ],
+        "cpi": None,
+    }
+    return fx
+
+
 if __name__ == "__main__":
-    print(json.dumps({"main": main, "edge": edge, "window": window, "short": short, "mix": mix}[sys.argv[1]]()))
+    print(json.dumps({"main": main, "edge": edge, "window": window, "short": short, "mix": mix, "strategy": strategy}[sys.argv[1]]()))

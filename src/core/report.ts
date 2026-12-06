@@ -129,8 +129,12 @@ export interface DetailedRun {
   flows: Flow[];
   /** Deepest drawdown episodes per variant, based on the full unsampled time-weighted index. */
   drawdowns: DrawdownEpisode[][];
+  /** Full-resolution time-weighted index per variant; null when unavailable. */
+  indexes: (IndexPoint[] | null)[];
   /** Episodes for the real portfolio; null when its index is unavailable or absent. */
   actualDrawdowns: DrawdownEpisode[] | null;
+  /** Full-resolution time-weighted index for the real portfolio; null when unavailable or absent. */
+  actualIndex: IndexPoint[] | null;
 }
 
 /** `days`: chart sample days for the paths (default: month ends from the first flow). */
@@ -156,6 +160,7 @@ export function runDetailed(fx: Fixture, days?: (firstFlow: string) => string[])
   const paths: PathPoint[][] = [];
   const executed: Flow[][] = [];
   const drawdowns: DrawdownEpisode[][] = [];
+  const indexes: (IndexPoint[] | null)[] = [];
   const chartDays = days && flows.length > 0 ? days(flows[0].date) : undefined;
   for (const v of fx.variants) {
     let sim;
@@ -165,7 +170,7 @@ export function runDetailed(fx: Fixture, days?: (firstFlow: string) => string[])
     let volatility: number | null;
     let sharpe: number | null;
     try {
-      if (v.kind === 'mix') {
+      if (v.kind === 'mix' || v.kind === 'strategy') {
         const m = simulateMix(flows, v, today, fx.start?.date);
         sim = { ...m, path: mixPath(v, m.history, chartDays ?? (flows.length > 0 ? monthEnds(flows[0].date, today) : [])) };
         index = mixIndex(v, flows, today, fx.start?.date);
@@ -195,24 +200,28 @@ export function runDetailed(fx: Fixture, days?: (firstFlow: string) => string[])
         paths.push([]);
         executed.push([]);
         drawdowns.push([]);
+        indexes.push(null);
         continue;
       }
       throw e;
     }
     drawdowns.push(topDrawdowns(index, 5));
+    indexes.push(index);
     out.variants.push(report(v.name, sim.value, sim.executed, sim.shortfalls, sim.uninvestedUntil, today, cpi, unit, dd, cagr, volatility, sharpe));
     paths.push(sim.path);
     executed.push(sim.executed);
   }
   let actualDrawdowns: DrawdownEpisode[] | null = null;
+  let actualIndexPath: IndexPoint[] | null = null;
   if (fx.actual) {
     const index = actualIndex(fx);
+    actualIndexPath = index;
     const cagr = annualizedReturn(index);
     const volatility = annualizedVolatility(index);
     actualDrawdowns = index ? topDrawdowns(index, 5) : null;
     out.actual = report('actual', fx.actual.value, flows, [], null, today, cpi, unit, drawdown(index), cagr, volatility, sharpeRatio(cagr, volatility));
   }
-  return { out, paths, executed, flows, drawdowns, actualDrawdowns };
+  return { out, paths, executed, flows, drawdowns, indexes, actualDrawdowns, actualIndex: actualIndexPath };
 }
 
 /** Computes a fixture and returns the same JSON shape as reference/oracle.py. */
