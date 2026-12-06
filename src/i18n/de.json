@@ -42,7 +42,20 @@
     "mwrReal": "MWR (real)",
     "maxDrawdown": "Max. Drawdown",
     "maxDrawdownInfo": "Größter Rückgang von einem vorherigen Hoch, zeitgewichtet, Ein- und Auszahlungen zählen also nicht. Alternativen nutzen den Kurs, dein Portfolio Wealthfolios tägliche Bewertungen. Immer nominal; entspricht der Performance-Seite bei denselben Konten. Daten beim Darüberfahren.",
-    "ddUnavailable": "Braucht an jedem Buchungstag eine Bewertung jedes gewählten Kontos; Wealthfolios Historie hat Lücken."
+    "ddUnavailable": "Braucht an jedem Buchungstag eine Bewertung jedes gewählten Kontos; Wealthfolios Historie hat Lücken.",
+    "cagr": "CAGR p.a.",
+    "volatility": "Volatilität p.a.",
+    "sharpe": "Sharpe (Rf 0 %)",
+    "cagrInfo": "CAGR zeigt das zeitgewichtete Wachstum der Linie; die MWR hängt auch davon ab, wann du Geld ein- oder ausgezahlt hast.",
+    "volatilityInfo": "Annualisierte Standardabweichung der aufeinanderfolgenden täglichen Indexrenditen (√252).",
+    "sharpeInfo": "CAGR geteilt durch die jährliche Volatilität, mit einem risikofreien Zins von 0 %.",
+    "metricUnavailable": "Nicht verfügbar: Der Index braucht mindestens zwei Tage.",
+    "sharpeUnavailable": "Bei Volatilität von null nicht verfügbar.",
+    "ddRecovered": "Erholt am {{date}} ({{days}} Tage)",
+    "ddUnrecovered": "Nicht erholt ({{days}} Tage bis zum Periodenende)",
+    "showDetails": "Kennzahlen anzeigen",
+    "hideDetails": "Kennzahlen ausblenden",
+    "drawdownPeriod": "Drawdown-Zeitraum"
   },
   "chart": {
     "netDeposited": "Netto-Einzahlungen",
@@ -57,6 +70,9 @@
     "markers": "Markierungen",
     "showMarkers": "Marker anzeigen",
     "hideMarkers": "Marker ausblenden",
+    "showDrawdownBands": "Drawdown-Bänder anzeigen",
+    "hideDrawdownBands": "Drawdown-Bänder ausblenden",
+    "drawdownBandsInfo": "Hebt bis zu fünf tiefste Rückgänge der ausgewählten Linie hervor: vom Hoch bis zur Erholung oder zum Periodenende. Dunklere Bänder bedeuten stärkere Rückgänge.",
     "mode": "Chart-Wert",
     "difference": "Differenz",
     "value": "Wert"

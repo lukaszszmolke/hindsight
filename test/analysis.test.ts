@@ -77,6 +77,18 @@ describe('analyze', () => {
     expect(a.chart[a.chart.length - 1].net).toBeCloseTo(a.investedNominal, 6);
   });
 
+  it('keeps full-resolution drawdown episodes keyed by each selectable result line', () => {
+    const a = analyze(input());
+    const rising = a.rows.find((row) => row.kind === 'benchmark' && row.name === 'Rising');
+    const risingReport = rising?.result as Report;
+    expect(a.drawdowns[rising!.key]?.[0]).toMatchObject({
+      depth: risingReport.drawdown?.max,
+      peak: risingReport.drawdown?.peak,
+      trough: risingReport.drawdown?.trough,
+    });
+    expect(a.drawdowns.actual).toBeNull();
+  });
+
   it('keeps markers on actual booking days, including same-day flows netting to zero', () => {
     const base = input();
     const day = '2024-03-12';

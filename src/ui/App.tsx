@@ -33,6 +33,7 @@ import { BadgeRow, type BadgeItem } from './Badges';
 import { BenchmarkPicker } from './BenchmarkPicker';
 import { ComparisonChart, type ChartMode } from './ComparisonChart';
 import { MarkerToggle } from './MarkerToggle';
+import { DrawdownBandsToggle } from './DrawdownBandsToggle';
 import { PillSwitch } from './PillSwitch';
 import { AddonCtx, useAddon } from './context';
 import { Notice } from './Notice';
@@ -79,6 +80,7 @@ function Comparison() {
   const [view, setView] = useState<ViewMode>('nominal');
   const [selected, setSelected] = useState('actual');
   const [markers, setMarkers] = useState(false);
+  const [drawdownBands, setDrawdownBands] = useState(false);
   const [chartMode, setChartMode] = useState<ChartMode>('value');
 
   // Every selector saves right away (as the host persists its selections); the page shows the new state at once.
@@ -328,6 +330,7 @@ function Comparison() {
                   <CardContent className={cn('min-h-0', isMobile ? 'p-2' : 'p-3 sm:p-6')}>
                     <div className="mb-1 flex flex-wrap items-center justify-end gap-2 hindsight-unclipped">
                       <MarkerToggle enabled={markers} onToggle={() => setMarkers((m) => !m)} />
+                      <DrawdownBandsToggle enabled={drawdownBands} onToggle={() => setDrawdownBands((enabled) => !enabled)} />
                       <PillSwitch
                         label={t('chart.mode')}
                         value={chartMode}
@@ -341,6 +344,8 @@ function Comparison() {
                       colors={colors}
                       selected={selectedKey}
                       markers={markers}
+                      episodes={analysis.drawdowns[selectedKey] ?? null}
+                      showBands={drawdownBands}
                       mode={chartMode}
                     />
                   </CardContent>

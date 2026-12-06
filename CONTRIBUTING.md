@@ -33,3 +33,8 @@ git push --follow-tags
 ```
 
 The tag runs `.github/workflows/release.yml`, which checks, builds and publishes the ZIP as a GitHub release.
+
+Alternatively, use **Actions → Create release (manual) → Run workflow** on `main`, then choose `patch`,
+`minor` or `major`. The workflow checks the current source, bumps the package and addon versions, dates the
+`Unreleased` changelog section, pushes the version commit and tag, then publishes the ZIP on the GitHub Release.
+It needs `contents: write`; protected `main` branches must allow the GitHub Actions token to push.

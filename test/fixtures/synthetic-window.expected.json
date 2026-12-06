@@ -15,7 +15,7 @@
    "withdrawals": 26000.0,
    "value": 91120.28701999478,
    "gain": 12963.50701999478,
-   "irr": 0.0634781204421363,
+   "irr": 0.06347812044213585,
    "gainReal": 5518.007638357565,
    "irrReal": 0.025204414813744802,
    "shortfall": 0,
@@ -24,8 +24,13 @@
    "drawdown": {
     "max": -0.13687696005112227,
     "peak": "2025-03-17",
-    "trough": "2025-12-31"
+    "trough": "2025-12-31",
+    "duration": 289,
+    "recovery": null
    },
+   "cagr": 0.08141363426054937,
+   "volatility": 0.017892051506688333,
+   "sharpe": 4.550268270249259,
    "warnings": []
   },
   {
@@ -44,8 +49,13 @@
    "drawdown": {
     "max": -0.22851965476764313,
     "peak": "2023-03-15",
-    "trough": "2024-07-24"
+    "trough": "2024-07-24",
+    "duration": 1022,
+    "recovery": null
    },
+   "cagr": -0.051887186119564666,
+   "volatility": 0.010637235114992564,
+   "sharpe": -4.877882791782302,
    "warnings": []
   },
   {
@@ -55,7 +65,7 @@
    "withdrawals": 26000.0,
    "value": 85288.20919211877,
    "gain": 7131.429192118769,
-   "irr": 0.035783482415917,
+   "irr": 0.03578348241591678,
    "gainReal": -314.07018951844657,
    "irrReal": -0.0014692294776116888,
    "shortfall": 0,
@@ -64,8 +74,13 @@
    "drawdown": {
     "max": -0.4840982428537952,
     "peak": "2023-05-20",
-    "trough": "2024-03-10"
+    "trough": "2024-03-10",
+    "duration": 462,
+    "recovery": "2024-08-24"
    },
+   "cagr": 0.03335410565799424,
+   "volatility": 0.04795936200768474,
+   "sharpe": 0.6954659999991193,
    "warnings": []
   },
   {
@@ -77,15 +92,20 @@
    "gain": 41345.60319985493,
    "irr": 0.18270965958317598,
    "gainReal": 33900.103818217714,
-   "irrReal": 0.14004786971744532,
+   "irrReal": 0.14004786971744554,
    "shortfall": 0,
    "shortfalls": [],
    "uninvestedUntil": null,
    "drawdown": {
     "max": -0.35117049293390756,
     "peak": "2023-08-07",
-    "trough": "2024-06-18"
+    "trough": "2024-06-18",
+    "duration": 507,
+    "recovery": "2024-12-26"
    },
+   "cagr": 0.15967444125049313,
+   "volatility": 0.028007936578508953,
+   "sharpe": 5.701042659922848,
    "warnings": []
   },
   {
@@ -97,15 +117,20 @@
    "gain": -68064.76848693652,
    "irr": -0.6988057880877976,
    "gainReal": -75510.26786857373,
-   "irrReal": -0.7084187964018169,
+   "irrReal": -0.7084187964018172,
    "shortfall": 0,
    "shortfalls": [],
    "uninvestedUntil": null,
    "drawdown": {
     "max": -0.9651847651633704,
     "peak": "2023-03-15",
-    "trough": "2025-12-31"
+    "trough": "2025-12-31",
+    "duration": 1022,
+    "recovery": null
    },
+   "cagr": -0.6988057880877978,
+   "volatility": 8.195022597737559e-15,
+   "sharpe": -85271978173766.19,
    "warnings": []
   },
   {
@@ -117,15 +142,20 @@
    "gain": 16795.492923473677,
    "irr": 0.0809911687700634,
    "gainReal": 9349.993541836462,
-   "irrReal": 0.042072190395275766,
+   "irrReal": 0.04207219039527532,
    "shortfall": 0,
    "shortfalls": [],
    "uninvestedUntil": null,
    "drawdown": {
     "max": 0.0,
     "peak": null,
-    "trough": null
+    "trough": null,
+    "duration": null,
+    "recovery": null
    },
+   "cagr": 0.07924840141093847,
+   "volatility": 0.004276685413835416,
+   "sharpe": 18.53033219477954,
    "warnings": []
   },
   {
@@ -137,15 +167,20 @@
    "gain": 16795.492923473677,
    "irr": 0.0809911687700634,
    "gainReal": 9349.993541836462,
-   "irrReal": 0.042072190395275766,
+   "irrReal": 0.04207219039527532,
    "shortfall": 0,
    "shortfalls": [],
    "uninvestedUntil": null,
    "drawdown": {
     "max": 0.0,
     "peak": null,
-    "trough": null
+    "trough": null,
+    "duration": null,
+    "recovery": null
    },
+   "cagr": 0.07924840141093847,
+   "volatility": 0.004276685413835416,
+   "sharpe": 18.53033219477954,
    "warnings": []
   },
   {
@@ -157,15 +192,20 @@
    "gain": 0.0,
    "irr": -5.551115123125783e-17,
    "gainReal": -7445.499381637215,
-   "irrReal": -0.03593239885858729,
+   "irrReal": -0.03593239885858751,
    "shortfall": 0,
    "shortfalls": [],
    "uninvestedUntil": null,
    "drawdown": {
     "max": 0.0,
     "peak": null,
-    "trough": null
+    "trough": null,
+    "duration": null,
+    "recovery": null
    },
+   "cagr": 0.0,
+   "volatility": 0.0,
+   "sharpe": null,
    "warnings": []
   },
   {
@@ -175,17 +215,22 @@
    "withdrawals": 26000.0,
    "value": 119125.47132083042,
    "gain": 40968.69132083042,
-   "irr": 0.18126495170950718,
+   "irr": 0.1812649517095074,
    "gainReal": 33523.1919391932,
-   "irrReal": 0.1386562657292293,
+   "irrReal": 0.1386562657292295,
    "shortfall": 0,
    "shortfalls": [],
    "uninvestedUntil": "2024-01-08",
    "drawdown": {
     "max": -0.2587256594751193,
     "peak": "2024-06-12",
-    "trough": "2025-02-10"
+    "trough": "2025-02-10",
+    "duration": 399,
+    "recovery": "2025-07-16"
    },
+   "cagr": 0.2637836353883656,
+   "volatility": 0.0407683965536023,
+   "sharpe": 6.470297036125587,
    "warnings": [
     "late_start"
    ]
@@ -200,15 +245,20 @@
   "gain": 18843.22,
   "irr": 0.09014388576966204,
   "gainReal": 11397.720618362786,
-  "irrReal": 0.05088778131807492,
+  "irrReal": 0.0508877813180747,
   "shortfall": 0,
   "shortfalls": [],
   "uninvestedUntil": null,
   "drawdown": {
    "max": -0.058452751039713036,
    "peak": "2023-07-14",
-   "trough": "2024-05-02"
+   "trough": "2024-05-02",
+   "duration": 439,
+   "recovery": "2024-09-25"
   },
+  "cagr": 0.0854496675401124,
+  "volatility": 0.016512948096014224,
+  "sharpe": 5.174706965907416,
   "warnings": []
  }
 }

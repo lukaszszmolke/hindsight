@@ -1,6 +1,6 @@
 {
  "investedNominal": 75200.0,
- "investedReal": 96673.26310011484,
+ "investedReal": 96673.26310011487,
  "cpiError": null,
  "cpiFilled": [
   "2025-10",
@@ -16,7 +16,7 @@
    "value": 114579.89846358416,
    "gain": 39379.89846358416,
    "irr": 0.06185867877863804,
-   "gainReal": 17906.635363469322,
+   "gainReal": 17906.635363469293,
    "irrReal": 0.024383132836605426,
    "shortfall": 0,
    "shortfalls": [],
@@ -24,8 +24,13 @@
    "drawdown": {
     "max": -0.17370564118243348,
     "peak": "2019-10-23",
-    "trough": "2020-12-07"
+    "trough": "2020-12-07",
+    "duration": 663,
+    "recovery": "2021-08-16"
    },
+   "cagr": 0.07045874447323652,
+   "volatility": 0.01742594217009928,
+   "sharpe": 4.043324819138608,
    "warnings": []
   },
   {
@@ -33,19 +38,24 @@
    "invested": 75200.0,
    "deposits": 109200.0,
    "withdrawals": 34000.0,
-   "value": 52710.40375288575,
-   "gain": -22489.59624711425,
+   "value": 52710.403752885744,
+   "gain": -22489.596247114256,
    "irr": -0.05057962245662734,
-   "gainReal": -43962.85934722909,
-   "irrReal": -0.08417528860425344,
+   "gainReal": -43962.859347229125,
+   "irrReal": -0.08417528860425333,
    "shortfall": 0,
    "shortfalls": [],
    "uninvestedUntil": null,
    "drawdown": {
     "max": -0.3864523764892077,
     "peak": "2019-08-14",
-    "trough": "2024-07-24"
+    "trough": "2024-07-24",
+    "duration": 2497,
+    "recovery": null
    },
+   "cagr": -0.05124808659398328,
+   "volatility": 0.010010240428244808,
+   "sharpe": -5.119566004566895,
    "warnings": []
   },
   {
@@ -57,15 +67,20 @@
    "gain": 669871.0135606804,
    "irr": 0.37532894927333416,
    "gainReal": 648397.7504605656,
-   "irrReal": 0.32708148716118635,
+   "irrReal": 0.3270814871611861,
    "shortfall": 0,
    "shortfalls": [],
    "uninvestedUntil": null,
    "drawdown": {
     "max": -0.48409828471289473,
     "peak": "2025-04-13",
-    "trough": "2026-02-02"
+    "trough": "2026-02-02",
+    "duration": 428,
+    "recovery": null
    },
+   "cagr": 0.37302981241795674,
+   "volatility": 0.04927020944797944,
+   "sharpe": 7.571102631739565,
    "warnings": []
   },
   {
@@ -76,7 +91,7 @@
    "value": 161110.80435194817,
    "gain": 85910.80435194817,
    "irr": 0.11385350554776175,
-   "gainReal": 64437.54125183333,
+   "gainReal": 64437.5412518333,
    "irrReal": 0.07459130015909288,
    "shortfall": 0,
    "shortfalls": [],
@@ -84,8 +99,13 @@
    "drawdown": {
     "max": -0.3511704929339077,
     "peak": "2023-08-07",
-    "trough": "2024-06-18"
+    "trough": "2024-06-18",
+    "duration": 507,
+    "recovery": "2024-12-26"
    },
+   "cagr": 0.14537321170880002,
+   "volatility": 0.02968433868381452,
+   "sharpe": 4.897303364486446,
    "warnings": [
     "late_start"
    ]
@@ -98,7 +118,7 @@
    "value": 3903.5439485075335,
    "gain": -92157.4959357721,
    "irr": -0.698805788087798,
-   "gainReal": -115614.38977345059,
+   "gainReal": -115614.3897734506,
    "irrReal": -0.7060801642780314,
    "shortfall": 20861.039884279624,
    "shortfalls": [
@@ -111,8 +131,13 @@
    "drawdown": {
     "max": -0.9998684791244083,
     "peak": "2019-01-03",
-    "trough": "2026-06-15"
+    "trough": "2026-06-15",
+    "duration": 2720,
+    "recovery": null
    },
+   "cagr": -0.6988057880877978,
+   "volatility": 7.026436093977051e-15,
+   "sharpe": -99453802573797.4,
    "warnings": [
     "withdrawal_uncovered"
    ]
@@ -133,7 +158,7 @@
    "value": 75200.0,
    "gain": 0.0,
    "irr": -5.551115123125783e-17,
-   "gainReal": -21473.26310011484,
+   "gainReal": -21473.26310011487,
    "irrReal": -0.03534539312682311,
    "shortfall": 0,
    "shortfalls": [],
@@ -141,8 +166,13 @@
    "drawdown": {
     "max": 0.0,
     "peak": null,
-    "trough": null
+    "trough": null,
+    "duration": null,
+    "recovery": null
    },
+   "cagr": 0.0,
+   "volatility": 0.0,
+   "sharpe": null,
    "warnings": []
   }
  ],
@@ -153,17 +183,22 @@
   "withdrawals": 34000.0,
   "value": 101234.56,
   "gain": 26034.559999999998,
-  "irr": 0.04341654406456896,
-  "gainReal": 4561.2968998851575,
-  "irrReal": 0.006575352242646715,
+  "irr": 0.043416544064569185,
+  "gainReal": 4561.296899885128,
+  "irrReal": 0.006575352242646493,
   "shortfall": 0,
   "shortfalls": [],
   "uninvestedUntil": null,
   "drawdown": {
    "max": -0.11123680074964581,
    "peak": "2022-11-15",
-   "trough": "2023-08-22"
+   "trough": "2023-08-22",
+   "duration": 505,
+   "recovery": "2024-04-03"
   },
+  "cagr": 0.04623719113173408,
+  "volatility": 0.013493636713172266,
+  "sharpe": 3.426592260824548,
   "warnings": []
  }
 }

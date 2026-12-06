@@ -1,6 +1,7 @@
 import { useIsMobile } from '@wealthfolio/ui';
 import { useMemo } from 'react';
-import { CartesianGrid, Line, LineChart, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import type { DrawdownEpisode } from '../core/drawdown';
 import type { Analysis } from '../model/analysis';
 import type { Fmt } from '../model/format';
 import { axisTicks } from './axis';
@@ -9,6 +10,7 @@ import { chartSeries, type ChartMode } from './chartSeries';
 import { HistoryChartMarkerShape } from '../vendor/wealthfolio/history-chart-marker';
 import { bookingMarkers, dayFromTime, timeOfDay } from './markers';
 import { thinRows, type ChartRow } from './thin';
+import { visibleDrawdownBands } from './drawdownBands';
 
 export { NET_KEY, type ChartMode } from './chartSeries';
 
@@ -26,6 +28,8 @@ export function ComparisonChart({
   colors,
   selected,
   markers,
+  episodes,
+  showBands = false,
   mode = 'value',
 }: {
   a: Analysis;
@@ -34,6 +38,9 @@ export function ComparisonChart({
   selected: string;
   /** Wealthfolio activity markers on the selected line. */
   markers: boolean;
+  /** Drawdown episodes of the currently selected line, from its full-resolution time-weighted index. */
+  episodes: DrawdownEpisode[] | null;
+  showBands?: boolean;
   mode?: ChartMode;
 }) {
   const { t, language } = useTexts();
@@ -52,6 +59,7 @@ export function ComparisonChart({
     [chart, series, isMobile],
   );
   const points = useMemo(() => markers ? bookingMarkers(chart, selected) : [], [chart, selected, markers]);
+  const bands = useMemo(() => visibleDrawdownBands(showBands, episodes, a.today), [showBands, episodes, a.today]);
   const dates = useMemo(() => a.chart.map((p) => String(p.date)), [a.chart]);
   const { ticks, label } = useMemo(() => axisTicks(dates, language), [dates, language]);
   const axis = { fontSize: 11, fill: 'var(--muted-foreground)' };
@@ -91,6 +99,17 @@ export function ComparisonChart({
               width="auto"
             />
             {mode === 'difference' && <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeDasharray="5 4" strokeOpacity={0.6} ifOverflow="extendDomain" />}
+            {bands.map((band, i) => (
+              <ReferenceArea
+                key={`${band.start}:${band.end}:${i}`}
+                x1={timeOfDay(band.start)}
+                x2={timeOfDay(band.end)}
+                fill="var(--destructive)"
+                fillOpacity={band.opacity}
+                stroke="none"
+                ifOverflow="hidden"
+              />
+            ))}
             {/* filterNull off: a kept booking day without any line value still gets its tooltip. */}
             <Tooltip
               filterNull={false}

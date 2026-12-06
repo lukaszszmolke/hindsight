@@ -88,7 +88,15 @@ Model decisions (documented in the addon UI):
     day without a valuation point or a missing daily series.
   - On the index: running peak (a value at or above it, within a relative 1e-12, is a new peak),
     drawdown = index / peak - 1; `max` is the lowest drawdown, `peak` the date of the peak before
-    it, `trough` the date of the lowest point. Without any drawdown below -1e-12: max 0, all dates null.
+    it, `trough` the date of the lowest point. Recovery is the first day after the trough at the
+    peak level; duration is calendar days peak to recovery, or peak to the last index day when
+    unrecovered. Without any drawdown below -1e-12: max 0, all dates and duration null.
+- Key metrics use the same time-weighted index: CAGR = `(last / first) ** (365.25 / days) - 1`;
+  annual volatility is the population standard deviation of consecutive simple returns times
+  `sqrt(252)`; Sharpe is CAGR / volatility with a 0% risk-free rate (null at zero volatility).
+  A single-point index has null CAGR and volatility; cash is explicitly 0 / 0 / null.
+- The chart's drawdown bands use the five deepest non-overlapping episodes, peak through recovery
+  (or the index end while open), ranked by drawdown depth.
 """
 
 import bisect
@@ -102,7 +110,7 @@ MAX_PRICE_GAP_DAYS = 10  # holidays plus the odd missing quote
 EPS = 1e-9
 MIN_RETURN_BASE = 1.0  # Wealthfolio's: a smaller day base pauses the time-weighted index
 PEAK_TOL = 1e-12
-NO_DRAWDOWN = {"max": 0.0, "peak": None, "trough": None}
+NO_DRAWDOWN = {"max": 0.0, "peak": None, "trough": None, "duration": None, "recovery": None}
 
 
 class PriceError(Exception):
@@ -297,17 +305,91 @@ def drawdown(index):
     if not index:
         return None
     peak, peak_day = index[0][1], index[0][0]
-    worst, at_peak, trough = 0.0, None, None
+    worst, at_peak, at_peak_level, trough, recovery = 0.0, None, 0.0, None, None
     for day, level in index:
+        if trough is not None and recovery is None and day > trough and level >= at_peak_level * (1 - PEAK_TOL):
+            recovery = day
         if level >= peak * (1 - PEAK_TOL):
             peak, peak_day = max(peak, level), day
             continue
         dd = level / peak - 1
         if dd < worst:
-            worst, at_peak, trough = dd, peak_day, day
+            worst, at_peak, at_peak_level, trough, recovery = dd, peak_day, peak, day, None
     if trough is None:
         return dict(NO_DRAWDOWN)
-    return {"max": worst, "peak": at_peak.isoformat(), "trough": trough.isoformat()}
+    end_day = recovery if recovery is not None else index[-1][0]
+    return {
+        "max": worst,
+        "peak": at_peak.isoformat(),
+        "trough": trough.isoformat(),
+        "duration": (end_day - at_peak).days,
+        "recovery": recovery.isoformat() if recovery is not None else None,
+    }
+
+
+def top_drawdowns(index, limit=5):
+    """Deepest non-overlapping drawdown episodes on an index, deepest first."""
+    if not index or limit <= 0:
+        return []
+    episodes = []
+    peak, peak_day = index[0][1], index[0][0]
+    trough_level, trough_day, in_drawdown = peak, peak_day, False
+    for day, level in index:
+        if not in_drawdown:
+            if level >= peak * (1 - PEAK_TOL):
+                peak, peak_day = max(peak, level), day
+                continue
+            in_drawdown = True
+            trough_level, trough_day = level, day
+            continue
+        if level < trough_level:
+            trough_level, trough_day = level, day
+        if level >= peak * (1 - PEAK_TOL):
+            episodes.append({"depth": trough_level / peak - 1, "peak": peak_day.isoformat(),
+                              "trough": trough_day.isoformat(), "recovery": day.isoformat()})
+            in_drawdown = False
+            peak, peak_day = max(peak, level), day
+    if in_drawdown:
+        episodes.append({"depth": trough_level / peak - 1, "peak": peak_day.isoformat(),
+                          "trough": trough_day.isoformat(), "recovery": None})
+    return sorted(episodes, key=lambda episode: episode["depth"])[:int(limit)]
+
+
+def annualized_return(index):
+    """CAGR over a 365.25-day year, or None for an unavailable/degenerate index."""
+    if not index or len(index) < 2:
+        return None
+    days = (index[-1][0] - index[0][0]).days
+    first, last = index[0][1], index[-1][1]
+    if days <= 0 or first <= 0 or last <= 0:
+        return None
+    value = (last / first) ** (365.25 / days) - 1
+    return value if math.isfinite(value) else None
+
+
+def volatility(index):
+    """Population standard deviation of consecutive simple returns, annualized by sqrt(252)."""
+    if not index or len(index) < 2:
+        return None
+    returns = []
+    for (_, previous), (_, current) in zip(index, index[1:]):
+        if previous <= 0:
+            return None
+        value = current / previous - 1
+        if not math.isfinite(value):
+            return None
+        returns.append(value)
+    mean = sum(returns) / len(returns)
+    variance = sum((value - mean) ** 2 for value in returns) / len(returns)
+    return math.sqrt(variance * 252)
+
+
+def sharpe(cagr, annual_volatility):
+    """Sharpe ratio with a zero risk-free rate; undefined for unavailable or zero volatility."""
+    if cagr is None or annual_volatility is None or annual_volatility == 0:
+        return None
+    value = cagr / annual_volatility
+    return value if math.isfinite(value) else None
 
 
 def mix_parts(variant):
@@ -549,7 +631,7 @@ def make_cpi(cpi, flows, today):
     return cpi_at(today), cpi_at, filled
 
 
-def report(name, value, executed, shortfalls, uninvested_until, today, cpi, unit, dd):
+def report(name, value, executed, shortfalls, uninvested_until, today, cpi, unit, dd, cagr, annual_volatility, sharpe_ratio):
     invested = sum(a for _, a in executed)
     cfs = [(d, -a) for d, a in executed]
     out = {
@@ -566,6 +648,9 @@ def report(name, value, executed, shortfalls, uninvested_until, today, cpi, unit
         "shortfalls": [{"date": d.isoformat(), "amount": a} for d, a in shortfalls],
         "uninvestedUntil": uninvested_until,
         "drawdown": dd,
+        "cagr": cagr,
+        "volatility": annual_volatility,
+        "sharpe": sharpe_ratio,
     }
     if cpi is not None:
         cpi_now, cpi_at, _ = cpi
@@ -605,22 +690,30 @@ def run(fx):
         try:
             if v["kind"] == "mix":
                 value, executed, shortfalls, until, _ = simulate_mix(flows, v, today, opening_day)
-                mix_dd = drawdown(mix_index(v, flows, today, opening_day))
+                index = mix_index(v, flows, today, opening_day)
             else:
                 value, executed, shortfalls, until = simulate(flows, v, today, opening_day)
+                index = None if v["kind"] == "cash" else asset_index(v, flows, today, opening_day)
         except PriceError as e:
             out["variants"].append({"name": v["name"], "error": str(e)})
             continue
         if v["kind"] == "cash":
             dd = dict(NO_DRAWDOWN)
-        elif v["kind"] == "mix":
-            dd = mix_dd
+            cagr, annual_volatility, sharpe_ratio = 0.0, 0.0, None
         else:
-            dd = drawdown(asset_index(v, flows, today, opening_day))
-        out["variants"].append(report(v["name"], value, executed, shortfalls, until, today, cpi, unit, dd))
+            dd = drawdown(index)
+            cagr = annualized_return(index)
+            annual_volatility = volatility(index)
+            sharpe_ratio = sharpe(cagr, annual_volatility)
+        out["variants"].append(report(v["name"], value, executed, shortfalls, until, today, cpi, unit, dd,
+                                      cagr, annual_volatility, sharpe_ratio))
     if "actual" in fx:
-        dd = drawdown(actual_index(fx, today))
-        out["actual"] = report("actual", fx["actual"]["value"], flows, [], None, today, cpi, unit, dd)
+        index = actual_index(fx, today)
+        dd = drawdown(index)
+        cagr = annualized_return(index)
+        annual_volatility = volatility(index)
+        out["actual"] = report("actual", fx["actual"]["value"], flows, [], None, today, cpi, unit, dd,
+                               cagr, annual_volatility, sharpe(cagr, annual_volatility))
     return out
 
 

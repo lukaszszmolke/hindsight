@@ -50,6 +50,23 @@
   of the day, withdrawals at its end), as on Wealthfolio's Performance page. Unavailable if a booking falls on
   a day without a valuation of every selected account.
 
+## Key metrics
+
+- CAGR is computed from the first and last levels of the line's time-weighted index over the
+  elapsed calendar days: `(last / first) ^ (365.25 / days) - 1`. It describes the line's growth,
+  unlike MWR, which weights the user's dated cash flows.
+- Annual volatility is the population standard deviation of consecutive simple index returns,
+  multiplied by `√252`. A single-point index has no return observations, so CAGR and volatility
+  are unavailable; a flat index has CAGR and volatility of zero.
+- Sharpe is `CAGR / annual volatility` with a 0% risk-free rate. It is unavailable when volatility
+  is zero or the index is unavailable.
+- Worst-drawdown duration is calendar days from its peak to the first day after the trough that
+  reaches the peak level (within the drawdown tolerance). If it has not recovered, duration ends
+  on the last index day and the recovery date is unavailable. No drawdown has no duration or dates.
+- The chart bands use up to five deepest non-overlapping drawdown episodes, ranked by depth. Each
+  band spans the episode's peak through its recovery date, or through the index's last day if it
+  remains open.
+
 ## Periods
 
 - A start after the first flow turns your portfolio's value on the start day into an opening deposit (latest

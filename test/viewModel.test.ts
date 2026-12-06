@@ -19,6 +19,9 @@ const report = (name: string, value: number, invested: number, gainReal: number 
   shortfalls: [],
   uninvestedUntil: null,
   drawdown: null,
+  cagr: null,
+  volatility: null,
+  sharpe: null,
   warnings: [],
 });
 const row = (key: string, kind: Row['kind'], result: Row['result']): Row => ({

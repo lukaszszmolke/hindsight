@@ -49,6 +49,10 @@ export interface Drawdown {
   max: number;
   peak: string | null;
   trough: string | null;
+  /** Calendar days from peak to recovery (or the window end while unrecovered). */
+  duration: number | null;
+  /** First index day back at the peak level, or null when unrecovered/no drawdown. */
+  recovery: string | null;
 }
 
 export interface Report {
@@ -70,6 +74,12 @@ export interface Report {
   uninvestedUntil: string | null;
   /** null: no usable time-weighted index (e.g. the real portfolio's valuation history has gaps). */
   drawdown: Drawdown | null;
+  /** Annualized growth of the time-weighted index (365.25-day year). */
+  cagr: number | null;
+  /** Annualized standard deviation of consecutive-day index returns. */
+  volatility: number | null;
+  /** CAGR / volatility with a 0% risk-free rate. */
+  sharpe: number | null;
   warnings: string[];
 }
 

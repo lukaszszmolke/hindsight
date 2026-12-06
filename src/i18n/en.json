@@ -42,7 +42,20 @@
     "mwrReal": "MWR (real)",
     "maxDrawdown": "Max drawdown",
     "maxDrawdownInfo": "Largest fall from a previous high, time-weighted, so deposits and withdrawals don't count. Alternatives use the asset's price, your portfolio Wealthfolio's daily valuations. Always nominal; matches the Performance page for the same accounts. Hover for the dates.",
-    "ddUnavailable": "Needs a valuation of every selected account on each booking day; Wealthfolio's history has gaps."
+    "ddUnavailable": "Needs a valuation of every selected account on each booking day; Wealthfolio's history has gaps.",
+    "cagr": "CAGR p.a.",
+    "volatility": "Volatility p.a.",
+    "sharpe": "Sharpe (rf 0%)",
+    "cagrInfo": "CAGR describes the time-weighted line's growth; MWR also depends on when you deposited or withdrew money.",
+    "volatilityInfo": "Annualized standard deviation of consecutive daily index returns (√252).",
+    "sharpeInfo": "CAGR divided by annual volatility, with the risk-free rate fixed at 0%.",
+    "metricUnavailable": "Unavailable: the index needs at least two days.",
+    "sharpeUnavailable": "Unavailable when volatility is zero.",
+    "ddRecovered": "Recovered {{date}} ({{days}} days)",
+    "ddUnrecovered": "Unrecovered ({{days}} days to window end)",
+    "showDetails": "Show key metrics",
+    "hideDetails": "Hide key metrics",
+    "drawdownPeriod": "Drawdown period"
   },
   "chart": {
     "netDeposited": "Net deposits",
@@ -57,6 +70,9 @@
     "markers": "Markers",
     "showMarkers": "Show markers",
     "hideMarkers": "Hide markers",
+    "showDrawdownBands": "Show drawdown bands",
+    "hideDrawdownBands": "Hide drawdown bands",
+    "drawdownBandsInfo": "Highlights up to five deepest drawdowns of the selected line, from peak to recovery or the window end; darker bands mean deeper falls.",
     "mode": "Chart value",
     "difference": "Difference",
     "value": "Value"

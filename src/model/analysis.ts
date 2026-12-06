@@ -1,5 +1,6 @@
 import { crossCheck } from '../core/flows';
 import { runDetailed } from '../core/report';
+import type { DrawdownEpisode } from '../core/drawdown';
 import { sampleDays } from '../core/simulate';
 import {
   isError,
@@ -86,6 +87,8 @@ export interface Analysis {
   /** Same days and booking counts; per row key its gain so far minus the real portfolio's (null where either is
    * missing), so the real portfolio is the zero line; `net` always 0. Today's point is the nominal gain difference. */
   diffChart: Record<string, number | string | null>[];
+  /** Deepest full-resolution drawdown episodes per row key; null when its time-weighted index is unavailable. */
+  drawdowns: Record<string, DrawdownEpisode[] | null>;
 }
 
 /** A hint appears once the inflation data lag behind by this many months. */
@@ -110,6 +113,7 @@ const blank = (fatal: WarningItem | null, today: string, real: RealPortfolio, pa
   chart: [],
   gainChart: [],
   diffChart: [],
+  drawdowns: {},
   ...partial,
 });
 
@@ -282,6 +286,7 @@ export function analyze(input: AnalysisInput, window: Window = ALL_TIME): Analys
   }
 
   const rows: Row[] = [];
+  const drawdowns: Record<string, DrawdownEpisode[] | null> = { actual: det.actualDrawdowns };
   // Executed flows per row: gain so far must subtract what each alternative actually paid in and took out
   // (an uncovered withdrawal never left it), not the real portfolio's flows.
   const executedByKey = new Map<string, Flow[]>([['actual', det.flows]]);
@@ -299,9 +304,11 @@ export function analyze(input: AnalysisInput, window: Window = ALL_TIME): Analys
     const vi = variantOf[i];
     const base = { key: keys[i], name: b.def.name, kind: 'benchmark' as const, variantKind: b.def.kind };
     if (vi === null) {
+      drawdowns[keys[i]] = null;
       rows.push({ ...base, result: { name: b.def.name, error: b.error ?? 'prices_unavailable' }, warnings: [], path: [] });
       return;
     }
+    drawdowns[keys[i]] = det.drawdowns[vi];
     const res = det.out.variants[vi];
     const warnings = isError(res) ? [] : rowWarnings(res, b.def.kind);
     if (b.staleHours !== null) warnings.push({ code: 'cache_stale', params: { hours: Math.round(b.staleHours) } });
@@ -383,5 +390,6 @@ export function analyze(input: AnalysisInput, window: Window = ALL_TIME): Analys
     chart,
     gainChart,
     diffChart,
+    drawdowns,
   };
 }

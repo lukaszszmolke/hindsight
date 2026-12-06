@@ -4,7 +4,7 @@ export const MONEY_TOL = 0.01;
 export const RATE_TOL = 1e-6;
 
 const MONEY_KEYS = ['invested', 'deposits', 'withdrawals', 'value', 'gain', 'gainReal', 'shortfall'] as const;
-const RATE_KEYS = ['irr', 'irrReal'] as const;
+const RATE_KEYS = ['irr', 'irrReal', 'cagr', 'volatility', 'sharpe'] as const;
 
 function close(g: number | null, w: number | null, tol: number): boolean {
   if (g === null || w === null) return g === w;
@@ -28,7 +28,13 @@ function compareResult(label: string, got: VariantResult | undefined, want: Vari
   const wd = want.drawdown;
   if (
     (gd === null) !== (wd === null) ||
-    (gd !== null && wd !== null && (!close(gd.max, wd.max, RATE_TOL) || gd.peak !== wd.peak || gd.trough !== wd.trough))
+    (gd !== null &&
+      wd !== null &&
+      (!close(gd.max, wd.max, RATE_TOL) ||
+        gd.peak !== wd.peak ||
+        gd.trough !== wd.trough ||
+        gd.duration !== wd.duration ||
+        gd.recovery !== wd.recovery))
   ) {
     diffs.push(`${label}.drawdown: ${JSON.stringify(gd)} != ${JSON.stringify(wd)}`);
   }

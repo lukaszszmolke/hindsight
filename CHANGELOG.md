@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add per-line CAGR, annual volatility and Sharpe metrics, drawdown recovery details, and optional drawdown-period chart bands.
+
 ## 0.4.5 (2026-11-26)
 
 - On phones the “How Hindsight works” dialog no longer collapses its introduction, which overlapped “What you see” and its list.

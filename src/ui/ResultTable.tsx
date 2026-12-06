@@ -10,7 +10,7 @@ import {
   TableRow,
   cn,
 } from '@wealthfolio/ui';
-import { TriangleAlert } from 'lucide-react';
+import { ChevronDown, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Analysis } from '../model/analysis';
 import { drawdownState } from '../model/drawdownText';
@@ -189,15 +189,63 @@ function MobileRow({ v, fmt, open, onToggle, ctx }: { v: RowView; fmt: Fmt; open
             </span>
           )}
         </div>
+        {h && (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={t(open ? 'table.hideDetails' : 'table.showDetails')}
+            onClick={onToggle}
+            className="text-muted-foreground rounded p-1"
+          >
+            <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} aria-hidden />
+          </button>
+        )}
       </div>
-      {open && <Notes v={v} fmt={fmt} />}
+      {open && h && <MobileMetrics v={v} fmt={fmt} />}
+      {open && v.row.warnings.length > 0 && <Notes v={v} fmt={fmt} />}
     </div>
+  );
+}
+
+function MobileMetrics({ v, fmt }: { v: RowView; fmt: Fmt }) {
+  const { t } = useTexts();
+  const report = v.report;
+  if (!report) return null;
+  const dd = drawdownState(report.drawdown);
+  const ddValue = dd.kind === 'fall' ? fmt.pctSigned(dd.max) : dd.kind === 'none' ? fmt.pct(0) : '–';
+  const ddDetail = dd.kind === 'fall'
+    ? `${fmt.date(dd.peak)} – ${fmt.date(dd.trough)} · ${dd.recovery ? t('table.ddRecovered', { date: fmt.date(dd.recovery), days: dd.duration ?? 0 }) : t('table.ddUnrecovered', { days: dd.duration ?? 0 })}`
+    : dd.kind === 'unavailable'
+      ? t('table.ddUnavailable')
+      : '';
+  const unavailable = report.drawdown === null ? t('table.ddUnavailable') : t('table.metricUnavailable');
+  const metrics: [string, string, string?][] = [
+    [t('table.cagr'), fmt.pctSigned(report.cagr), report.cagr === null ? unavailable : undefined],
+    [t('table.volatility'), fmt.pctSigned(report.volatility), report.volatility === null ? unavailable : undefined],
+    [t('table.sharpe'), report.sharpe === null ? '–' : fmt.num1(report.sharpe), report.sharpe === null ? (report.volatility === 0 ? t('table.sharpeUnavailable') : unavailable) : undefined],
+    [t('table.maxDrawdown'), ddValue, dd.kind === 'unavailable' ? t('table.ddUnavailable') : undefined],
+  ];
+  return (
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t py-3 ps-5 text-xs">
+      {metrics.map(([label, value, reason]) => (
+        <div key={label} className="min-w-0">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="tabular-nums" title={reason}>{value}</dd>
+        </div>
+      ))}
+      {dd.kind === 'fall' && (
+        <div className="col-span-2 min-w-0">
+          <dt className="text-muted-foreground">{t('table.drawdownPeriod')}</dt>
+          <dd className="tabular-nums">{ddDetail}</dd>
+        </div>
+      )}
+    </dl>
   );
 }
 
 const th = 'text-muted-foreground text-2xs h-9 font-medium tracking-wider whitespace-nowrap uppercase';
 const td = 'text-end tabular-nums whitespace-nowrap';
-const COLS = 6;
+const COLS = 9;
 
 /** Reserve both views' intrinsic text widths, including after fonts or locale change. */
 function ReservedText({ value, reserve }: { value: string; reserve: string }) {
@@ -251,6 +299,15 @@ function DesktopTable({
             </span>
           </TableHead>
           <TableHead className={cn(th, 'text-end')}>
+            <span className="inline-flex items-center">{t('table.cagr')}<InfoPopover title={t('table.cagr')} paragraphs={[t('table.cagrInfo')]} compact /></span>
+          </TableHead>
+          <TableHead className={cn(th, 'text-end')}>
+            <span className="inline-flex items-center">{t('table.volatility')}<InfoPopover title={t('table.volatility')} paragraphs={[t('table.volatilityInfo')]} compact /></span>
+          </TableHead>
+          <TableHead className={cn(th, 'text-end')}>
+            <span className="inline-flex items-center">{t('table.sharpe')}<InfoPopover title={t('table.sharpe')} paragraphs={[t('table.sharpeInfo')]} compact /></span>
+          </TableHead>
+          <TableHead className={cn(th, 'text-end')}>
             {/* Nominal in both views, so no "(real)" suffix and nothing to reserve. */}
             <span className="inline-flex items-center">
               {t('table.maxDrawdown')}
@@ -293,6 +350,9 @@ function DesktopRow({ v, alternate, fmt, isOpen, onToggle, ctx }: { v: RowView; 
             <TableCell className={cn(td, 'text-muted-foreground')}>
               <ReservedText value={v.diff === null ? '–' : fmt.moneySigned(v.diff)} reserve={alternate.diff === null ? '–' : fmt.moneySigned(alternate.diff)} />
             </TableCell>
+            <MetricCell v={v} alternate={alternate} metric="cagr" fmt={fmt} />
+            <MetricCell v={v} alternate={alternate} metric="volatility" fmt={fmt} />
+            <MetricCell v={v} alternate={alternate} metric="sharpe" fmt={fmt} />
             <TableCell className={td}>
               <DrawdownCell v={v} fmt={fmt} />
             </TableCell>
@@ -314,13 +374,37 @@ function DesktopRow({ v, alternate, fmt, isOpen, onToggle, ctx }: { v: RowView; 
   );
 }
 
+function MetricCell({ v, alternate, metric, fmt }: { v: RowView; alternate: RowView; metric: 'cagr' | 'volatility' | 'sharpe'; fmt: Fmt }) {
+  const { t } = useTexts();
+  const value = v.report?.[metric] ?? null;
+  const reserve = alternate.report?.[metric] ?? null;
+  const format = metric === 'sharpe' ? fmt.num1 : fmt.pctSigned;
+  const reason =
+    metric === 'sharpe' && v.report?.volatility === 0
+      ? t('table.sharpeUnavailable')
+      : v.report?.drawdown === null
+        ? t('table.ddUnavailable')
+        : t('table.metricUnavailable');
+  return (
+    <TableCell className={cn(td, value === null && 'text-muted-foreground')}>
+      <span title={value === null ? reason : undefined}>
+        <ReservedText value={format(value)} reserve={format(reserve)} />
+      </span>
+    </TableCell>
+  );
+}
+
 /** Max drawdown; its peak and trough dates on hover. */
 function DrawdownCell({ v, fmt }: { v: RowView; fmt: Fmt }) {
+  const { t } = useTexts();
   const dd = drawdownState(v.report?.drawdown ?? null);
   if (dd.kind === 'unavailable') return <span className="text-muted-foreground">–</span>;
   if (dd.kind === 'none') return <span className="text-muted-foreground">{fmt.pct(0)}</span>;
+  const recovery = dd.recovery
+    ? t('table.ddRecovered', { date: fmt.date(dd.recovery), days: dd.duration ?? 0 })
+    : t('table.ddUnrecovered', { days: dd.duration ?? 0 });
   return (
-    <span className={gainClass(dd.max)} title={`${fmt.date(dd.peak)} – ${fmt.date(dd.trough)}`}>
+    <span className={gainClass(dd.max)} title={`${fmt.date(dd.peak)} – ${fmt.date(dd.trough)}; ${recovery}`}>
       {fmt.pctSigned(dd.max)}
     </span>
   );

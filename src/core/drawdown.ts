@@ -1,13 +1,24 @@
 import { bisectLeft, bisectRight, type Series } from './series';
 import type { Drawdown, Fixture, Flow } from './types';
+import { daysBetween } from './dates';
 
 /** Wealthfolio's: a smaller day base pauses the time-weighted index. */
 export const MIN_RETURN_BASE = 1;
 const PEAK_TOL = 1e-12;
-export const NO_DRAWDOWN: Drawdown = { max: 0, peak: null, trough: null };
+export const NO_DRAWDOWN: Drawdown = { max: 0, peak: null, trough: null, duration: null, recovery: null };
 
 /** A level of a time-weighted index (1 = start). */
 export type IndexPoint = [string, number];
+
+export interface DrawdownEpisode {
+  depth: number;
+  peak: string;
+  trough: string;
+  recovery: string | null;
+}
+
+const DAYS_PER_YEAR = 365.25;
+const TRADING_DAYS_PER_YEAR = 252;
 
 /** [index of the price the simulation first invests at, day of that investment] (see `simulateSingle`). The first
  * deposit counts: a withdrawal before it buys nothing. */
@@ -81,7 +92,10 @@ export function drawdown(index: IndexPoint[] | null): Drawdown | null {
   let worst = 0;
   let atPeak: string | null = null;
   let trough: string | null = null;
+  let atPeakLevel = 0;
+  let recovery: string | null = null;
   for (const [day, level] of index) {
+    if (trough !== null && recovery === null && day > trough && level >= atPeakLevel * (1 - PEAK_TOL)) recovery = day;
     if (level >= peak * (1 - PEAK_TOL)) {
       peak = Math.max(peak, level);
       peakDay = day;
@@ -91,9 +105,86 @@ export function drawdown(index: IndexPoint[] | null): Drawdown | null {
     if (dd < worst) {
       worst = dd;
       atPeak = peakDay;
+      atPeakLevel = peak;
       trough = day;
+      recovery = null;
     }
   }
   if (trough === null) return { ...NO_DRAWDOWN };
-  return { max: worst, peak: atPeak, trough };
+  const endDay = recovery ?? index[index.length - 1][0];
+  const duration = Math.round((Date.parse(`${endDay}T00:00:00Z`) - Date.parse(`${atPeak}T00:00:00Z`)) / 86_400_000);
+  return { max: worst, peak: atPeak, trough, duration, recovery };
+}
+
+/** The deepest non-overlapping drawdown episodes on an index, deepest first. */
+export function topDrawdowns(index: IndexPoint[] | null, limit = 5): DrawdownEpisode[] {
+  if (!index || index.length === 0 || limit <= 0) return [];
+  const episodes: DrawdownEpisode[] = [];
+  let peak = index[0][1];
+  let peakDay = index[0][0];
+  let troughLevel = peak;
+  let troughDay = peakDay;
+  let inDrawdown = false;
+
+  for (const [day, level] of index) {
+    if (!inDrawdown) {
+      if (level >= peak * (1 - PEAK_TOL)) {
+        peak = Math.max(peak, level);
+        peakDay = day;
+        continue;
+      }
+      inDrawdown = true;
+      troughLevel = level;
+      troughDay = day;
+      continue;
+    }
+
+    if (level < troughLevel) {
+      troughLevel = level;
+      troughDay = day;
+    }
+    if (level >= peak * (1 - PEAK_TOL)) {
+      episodes.push({ depth: troughLevel / peak - 1, peak: peakDay, trough: troughDay, recovery: day });
+      inDrawdown = false;
+      peak = Math.max(peak, level);
+      peakDay = day;
+    }
+  }
+
+  if (inDrawdown) episodes.push({ depth: troughLevel / peak - 1, peak: peakDay, trough: troughDay, recovery: null });
+  return episodes.sort((a, b) => a.depth - b.depth).slice(0, Math.floor(limit));
+}
+
+/** Compound annual growth rate of an index using a 365.25-day year. */
+export function annualizedReturn(index: IndexPoint[] | null): number | null {
+  if (!index || index.length < 2) return null;
+  const [firstDay, firstLevel] = index[0];
+  const [lastDay, lastLevel] = index[index.length - 1];
+  const days = daysBetween(firstDay, lastDay);
+  if (days <= 0 || firstLevel <= 0 || lastLevel <= 0) return null;
+  const result = Math.pow(lastLevel / firstLevel, DAYS_PER_YEAR / days) - 1;
+  return Number.isFinite(result) ? result : null;
+}
+
+/** Population standard deviation of consecutive simple returns, annualized by √252. */
+export function volatility(index: IndexPoint[] | null): number | null {
+  if (!index || index.length < 2) return null;
+  const returns: number[] = [];
+  for (let i = 1; i < index.length; i++) {
+    const previous = index[i - 1][1];
+    if (previous <= 0) return null;
+    const value = index[i][1] / previous - 1;
+    if (!Number.isFinite(value)) return null;
+    returns.push(value);
+  }
+  const mean = returns.reduce((sum, value) => sum + value, 0) / returns.length;
+  const variance = returns.reduce((sum, value) => sum + (value - mean) ** 2, 0) / returns.length;
+  return Math.sqrt(variance * TRADING_DAYS_PER_YEAR);
+}
+
+/** Sharpe ratio with a zero risk-free rate. */
+export function sharpe(cagr: number | null, annualVolatility: number | null): number | null {
+  if (cagr === null || annualVolatility === null || annualVolatility === 0) return null;
+  const value = cagr / annualVolatility;
+  return Number.isFinite(value) ? value : null;
 }

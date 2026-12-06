@@ -30,8 +30,13 @@
    "drawdown": {
     "max": -0.11592598519227804,
     "peak": "2024-04-23",
-    "trough": "2024-06-28"
+    "trough": "2024-06-28",
+    "duration": 66,
+    "recovery": null
    },
+   "cagr": 0.03986840125336677,
+   "volatility": 0.06297146460311182,
+   "sharpe": 0.6331185324121653,
    "warnings": [
     "late_start",
     "withdrawal_uncovered"
@@ -62,8 +67,13 @@
    "drawdown": {
     "max": 0.0,
     "peak": null,
-    "trough": null
+    "trough": null,
+    "duration": null,
+    "recovery": null
    },
+   "cagr": 0.0,
+   "volatility": 0.0,
+   "sharpe": null,
    "warnings": [
     "late_start",
     "withdrawal_uncovered"
@@ -94,8 +104,13 @@
    "drawdown": {
     "max": -0.3100106151141041,
     "peak": "2024-02-06",
-    "trough": "2024-06-08"
+    "trough": "2024-06-08",
+    "duration": 144,
+    "recovery": null
    },
+   "cagr": -0.4346153505897916,
+   "volatility": 0.04005522438749616,
+   "sharpe": -10.850403592432833,
    "warnings": [
     "withdrawal_uncovered"
    ]
@@ -133,8 +148,13 @@
    "drawdown": {
     "max": 0.0,
     "peak": null,
-    "trough": null
+    "trough": null,
+    "duration": null,
+    "recovery": null
    },
+   "cagr": 0.0,
+   "volatility": 0.0,
+   "sharpe": null,
    "warnings": [
     "withdrawal_uncovered"
    ]
@@ -154,6 +174,9 @@
   "shortfalls": [],
   "uninvestedUntil": null,
   "drawdown": null,
+  "cagr": null,
+  "volatility": null,
+  "sharpe": null,
   "warnings": []
  }
 }

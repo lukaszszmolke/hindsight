@@ -250,3 +250,54 @@ describe('xirr beyond the usual bracket', () => {
     expect(xirr([['2024-01-01', -1000], ['2024-04-01', -5]])).toBeNull();
   });
 });
+
+describe('key metrics in reports', () => {
+  it('reports metrics from the same index for asset, mix and actual lines; cash is flat', () => {
+    const points: PricePoint[] = [
+      ['2024-01-01', 100],
+      ['2024-01-02', 110],
+      ['2024-01-03', 100],
+      ['2024-01-04', 121],
+    ];
+    const fx: Fixture = {
+      today: '2024-01-04',
+      flows: [{ date: '2024-01-01', amount: 100 }],
+      variants: [
+        { name: 'Asset', kind: 'asset', points },
+        { name: 'Mix', kind: 'mix', points: [], components: [{ weight: 0.5, points }, { weight: 0.5, points }], rebalance: 'none' },
+        { name: 'Cash', kind: 'cash', points: [] },
+      ],
+      actual: { value: 121, daily: [['2024-01-01', 100], ['2024-01-02', 110], ['2024-01-03', 100]] },
+    };
+    const out = run(fx);
+    const asset = out.variants[0] as Report;
+    const mix = out.variants[1] as Report;
+    const cash = out.variants[2] as Report;
+    const actual = out.actual as Report;
+    expect(asset.cagr).toBeCloseTo(Math.pow(1.21, 365.25 / 3) - 1, 12);
+    expect(asset.volatility).not.toBeNull();
+    expect(asset.sharpe).toBeCloseTo(asset.cagr! / asset.volatility!, 12);
+    expect(mix.cagr).toBeCloseTo(asset.cagr!, 12);
+    expect(mix.volatility).toBeCloseTo(asset.volatility!, 12);
+    expect(actual.cagr).toBeCloseTo(asset.cagr!, 12);
+    expect(actual.volatility).toBeCloseTo(asset.volatility!, 12);
+    expect(cash).toMatchObject({ cagr: 0, volatility: 0, sharpe: null });
+    expect(runDetailed(fx).drawdowns[2]).toEqual([]);
+  });
+
+  it('keeps chart episodes aligned when a benchmark cannot be computed', () => {
+    const fx: Fixture = {
+      today: '2024-01-03',
+      flows: [{ date: '2024-01-01', amount: 100 }],
+      variants: [
+        { name: 'Unavailable', kind: 'asset', points: [] },
+        { name: 'Falling', kind: 'asset', points: [['2024-01-01', 100], ['2024-01-02', 90], ['2024-01-03', 95]] },
+      ],
+    };
+    const detailed = runDetailed(fx);
+    expect(detailed.out.variants[0]).toMatchObject({ name: 'Unavailable', error: 'no_prices' });
+    expect(detailed.drawdowns).toHaveLength(2);
+    expect(detailed.drawdowns[0]).toEqual([]);
+    expect(detailed.drawdowns[1][0]).toMatchObject({ peak: '2024-01-01', trough: '2024-01-02' });
+  });
+});

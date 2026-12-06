@@ -1,0 +1,79 @@
+name: Create release (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version increment
+        required: true
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Tag, package and publish
+    runs-on: ubuntu-latest
+    container: node:22-trixie-slim@sha256:2117f713a417f3aff682ac8f5bc2ebbdf1beed51f36e67ab1e0fd3866b6d2d8f
+    steps:
+      - name: Require the default branch
+        env:
+          REF: ${{ github.ref }}
+        run: test "$REF" = "refs/heads/main"
+
+      - name: Install release tools
+        run: apt-get update && apt-get install -y --no-install-recommends git python3 ca-certificates gh
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Configure release commit identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Verify current source
+        run: npm run check
+
+      - name: Bump version and create tag
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          set -euo pipefail
+          npm version "$BUMP"
+          version=$(node -p "require('./package.json').version")
+          tag="v$version"
+          awk -v h="## $version " 'index($0, h) == 1 {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          grep -q . "$RUNNER_TEMP/release-notes.md"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Build addon ZIP
+        run: |
+          npm run package
+          cp build/hindsight.zip "hindsight-${{ steps.version.outputs.version }}.zip"
+
+      - name: Push version commit and tag
+        run: git push --follow-tags origin HEAD:refs/heads/main
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: gh release create "$TAG" "hindsight-$VERSION.zip" --title "Hindsight $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md" --verify-tag
