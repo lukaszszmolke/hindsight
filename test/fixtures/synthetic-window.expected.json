@@ -129,8 +129,8 @@
     "recovery": null
    },
    "cagr": -0.6988057880877978,
-   "volatility": 8.195022597737559e-15,
-   "sharpe": -85271978173766.19,
+   "volatility": 0.0,
+   "sharpe": null,
    "warnings": []
   },
   {

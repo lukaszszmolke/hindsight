@@ -56,8 +56,9 @@
   elapsed calendar days: `(last / first) ^ (365.25 / days) - 1`. It describes the line's growth,
   unlike MWR, which weights the user's dated cash flows.
 - Annual volatility is the population standard deviation of consecutive simple index returns,
-  multiplied by `√252`. A single-point index has no return observations, so CAGR and volatility
-  are unavailable; a flat index has CAGR and volatility of zero.
+  multiplied by `√252`; values at or below `1e-12` are treated as zero to absorb floating-point
+  noise. A single-point index has no return observations, so CAGR and volatility are unavailable;
+  a flat index has CAGR and volatility of zero.
 - Sharpe is `CAGR / annual volatility` with a 0% risk-free rate. It is unavailable when volatility
   is zero or the index is unavailable.
 - Worst-drawdown duration is calendar days from its peak to the first day after the trough that

@@ -93,7 +93,8 @@ Model decisions (documented in the addon UI):
     unrecovered. Without any drawdown below -1e-12: max 0, all dates and duration null.
 - Key metrics use the same time-weighted index: CAGR = `(last / first) ** (365.25 / days) - 1`;
   annual volatility is the population standard deviation of consecutive simple returns times
-  `sqrt(252)`; Sharpe is CAGR / volatility with a 0% risk-free rate (null at zero volatility).
+  `sqrt(252)`; annualized volatility at or below `1e-12` is zero to absorb floating-point noise.
+  Sharpe is CAGR / volatility with a 0% risk-free rate (null at zero volatility).
   A single-point index has null CAGR and volatility; cash is explicitly 0 / 0 / null.
 - The chart's drawdown bands use the five deepest non-overlapping episodes, peak through recovery
   (or the index end while open), ranked by drawdown depth.
@@ -110,6 +111,7 @@ MAX_PRICE_GAP_DAYS = 10  # holidays plus the odd missing quote
 EPS = 1e-9
 MIN_RETURN_BASE = 1.0  # Wealthfolio's: a smaller day base pauses the time-weighted index
 PEAK_TOL = 1e-12
+ZERO_VOLATILITY_TOL = 1e-12
 NO_DRAWDOWN = {"max": 0.0, "peak": None, "trough": None, "duration": None, "recovery": None}
 
 
@@ -381,7 +383,8 @@ def volatility(index):
         returns.append(value)
     mean = sum(returns) / len(returns)
     variance = sum((value - mean) ** 2 for value in returns) / len(returns)
-    return math.sqrt(variance * 252)
+    annualized = math.sqrt(variance * 252)
+    return 0.0 if annualized <= ZERO_VOLATILITY_TOL else annualized
 
 
 def sharpe(cagr, annual_volatility):

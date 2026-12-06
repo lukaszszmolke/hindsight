@@ -133,8 +133,8 @@
     "recovery": null
    },
    "cagr": -0.6988057880877978,
-   "volatility": 7.023933035403598e-15,
-   "sharpe": -99489244069600.4,
+   "volatility": 0.0,
+   "sharpe": null,
    "warnings": [
     "withdrawal_uncovered"
    ]

@@ -79,6 +79,21 @@ describe('annualized return and volatility', () => {
     expect(volatility([['2024-01-01', 1]])).toBeNull();
     expect(sharpe(null, null)).toBeNull();
   });
+
+  it('treats floating-point noise around a steady daily return as zero volatility', () => {
+    const index: IndexPoint[] = [];
+    let level = 1;
+    for (let i = 0; i < 2600; i++) {
+      const day = new Date(Date.UTC(2020, 0, 1) + i * 86_400_000).toISOString().slice(0, 10);
+      index.push([day, level]);
+      level *= 0.9999;
+    }
+    const cagr = annualizedReturn(index);
+    const annualVolatility = volatility(index);
+    expect(cagr).toBeLessThan(0);
+    expect(annualVolatility).toBe(0);
+    expect(sharpe(cagr, annualVolatility)).toBeNull();
+  });
 });
 
 describe('asset index', () => {

@@ -19,6 +19,7 @@ export interface DrawdownEpisode {
 
 const DAYS_PER_YEAR = 365.25;
 const TRADING_DAYS_PER_YEAR = 252;
+const ZERO_VOLATILITY_TOL = 1e-12;
 
 /** [index of the price the simulation first invests at, day of that investment] (see `simulateSingle`). The first
  * deposit counts: a withdrawal before it buys nothing. */
@@ -166,7 +167,7 @@ export function annualizedReturn(index: IndexPoint[] | null): number | null {
   return Number.isFinite(result) ? result : null;
 }
 
-/** Population standard deviation of consecutive simple returns, annualized by √252. */
+/** Population standard deviation of consecutive simple returns, annualized by √252. Numerical noise ≤ 1e-12 is zero. */
 export function volatility(index: IndexPoint[] | null): number | null {
   if (!index || index.length < 2) return null;
   const returns: number[] = [];
@@ -179,7 +180,8 @@ export function volatility(index: IndexPoint[] | null): number | null {
   }
   const mean = returns.reduce((sum, value) => sum + value, 0) / returns.length;
   const variance = returns.reduce((sum, value) => sum + (value - mean) ** 2, 0) / returns.length;
-  return Math.sqrt(variance * TRADING_DAYS_PER_YEAR);
+  const annualized = Math.sqrt(variance * TRADING_DAYS_PER_YEAR);
+  return annualized <= ZERO_VOLATILITY_TOL ? 0 : annualized;
 }
 
 /** Sharpe ratio with a zero risk-free rate. */
