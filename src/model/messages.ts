@@ -28,6 +28,7 @@ export const MESSAGE_CODES = [
   'no_deposits_window',
   'window_empty',
   'valuation_missing',
+  'index_unavailable',
   'no_accounts',
   'net_contribution_mismatch',
 ] as const;

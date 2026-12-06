@@ -1,9 +1,11 @@
 import { useIsMobile } from '@wealthfolio/ui';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { DrawdownEpisode } from '../core/drawdown';
 import type { Analysis } from '../model/analysis';
 import type { Fmt } from '../model/format';
+import { daysBetween } from '../core/dates';
+import type { ExtendedRows } from './extended';
 import { axisTicks } from './axis';
 import { useTexts } from './i18n';
 import { chartSeries, type ChartMode } from './chartSeries';
@@ -11,6 +13,7 @@ import { HistoryChartMarkerShape } from '../vendor/wealthfolio/history-chart-mar
 import { bookingMarkers, dayFromTime, timeOfDay } from './markers';
 import { thinRows, type ChartRow } from './thin';
 import { visibleDrawdownBands } from './drawdownBands';
+import { clampWindow, dragWindow, panWindow, rangeFromRows, sameWindow, sliceRows, zoomWindow, type DayWindow } from './window';
 
 export { NET_KEY, type ChartMode } from './chartSeries';
 
@@ -31,6 +34,7 @@ export function ComparisonChart({
   episodes,
   showBands = false,
   mode = 'value',
+  growth = null,
 }: {
   a: Analysis;
   fmt: Fmt;
@@ -42,26 +46,109 @@ export function ComparisonChart({
   episodes: DrawdownEpisode[] | null;
   showBands?: boolean;
   mode?: ChartMode;
+  growth?: ExtendedRows | null;
 }) {
   const { t, language } = useTexts();
   const isMobile = useIsMobile();
 
   const series = useMemo(() => chartSeries(a.rows, colors, selected, mode, t), [a.rows, colors, selected, mode, t]);
 
-  const chart = mode === 'difference' ? a.diffChart : a.chart;
+  const chart = mode === 'growth' ? growth?.rows ?? [] : mode === 'difference' ? a.diffChart : a.chart;
+  const available = useMemo(
+    () => mode === 'growth' && growth ? { from: growth.from, to: growth.to } : rangeFromRows(a.chart) ?? { from: a.today, to: a.today },
+    [mode, growth, a.chart, a.today],
+  );
+  const [visible, setVisible] = useState<DayWindow | null>(null);
+  const visibleWindow = useMemo(() => clampWindow(visible ?? available, available), [visible, available]);
+  const [selection, setSelection] = useState<DayWindow | null>(null);
+  const plot = useRef<HTMLDivElement>(null);
+  const hovered = useRef<string | null>(null);
+  const gesture = useRef<{ kind: 'zoom' | 'pan'; start: string; last: string; window: DayWindow } | null>(null);
+  const visibleRef = useRef(visibleWindow);
+  visibleRef.current = visibleWindow;
+  const visibleRows = useMemo(() => sliceRows(chart, visibleWindow), [chart, visibleWindow]);
+
+  const dateFor = (label: string | number | undefined): string | null => {
+    if (label === undefined) return null;
+    const time = Number(label);
+    if (!Number.isFinite(time)) return null;
+    const day = dayFromTime(time);
+    return Number.isFinite(Date.parse(`${day}T00:00:00Z`)) && day >= available.from && day <= available.to ? day : null;
+  };
+  const onChartMove = (state: { activeLabel?: string | number }): void => {
+    const day = dateFor(state.activeLabel);
+    hovered.current = day;
+    const active = gesture.current;
+    if (!active || !day) return;
+    active.last = day;
+    if (active.kind === 'zoom') setSelection({ from: day < active.start ? day : active.start, to: day > active.start ? day : active.start });
+    else setVisible(panWindow(active.window, -daysBetween(active.start, day), available));
+  };
+  const onChartDown = (state: { activeLabel?: string | number }, event: SyntheticEvent): void => {
+    const mouse = event.nativeEvent as MouseEvent;
+    if (mouse.button !== 0) return;
+    const day = dateFor(state.activeLabel);
+    if (!day) return;
+    gesture.current = { kind: mouse.shiftKey ? 'pan' : 'zoom', start: day, last: day, window: visibleWindow };
+    if (!mouse.shiftKey) setSelection({ from: day, to: day });
+  };
+  useEffect(() => {
+    const finish = (): void => {
+      const active = gesture.current;
+      if (!active) return;
+      gesture.current = null;
+      if (active.kind === 'zoom') {
+        const next = dragWindow(active.start, active.last, available);
+        if (next) setVisible(next);
+      }
+      setSelection(null);
+    };
+    window.addEventListener('mouseup', finish);
+    return () => window.removeEventListener('mouseup', finish);
+  }, [available]);
+  useEffect(() => {
+    const element = plot.current;
+    if (!element) return;
+    const onWheel = (event: WheelEvent): void => {
+      const anchor = hovered.current;
+      if (!anchor) return;
+      const next = zoomWindow(visibleRef.current, anchor, event.deltaY > 0, available);
+      if (sameWindow(next, visibleRef.current)) return;
+      event.preventDefault();
+      setVisible(next);
+    };
+    element.addEventListener('wheel', onWheel, { passive: false });
+    return () => element.removeEventListener('wheel', onWheel);
+  }, [available]);
   const data = useMemo(
     () => thinRows(
-      chart.map((p): ChartRow => ({ ...p, time: timeOfDay(String(p.date)) })),
+      visibleRows.map((p): ChartRow => ({ ...p, time: timeOfDay(String(p.date)) })),
       series.map((s) => s.key),
       isMobile ? LINE_POINTS.mobile : LINE_POINTS.desktop,
       (row) => Number(row.depCount ?? 0) > 0 || Number(row.wdCount ?? 0) > 0,
     ),
-    [chart, series, isMobile],
+    [visibleRows, series, isMobile],
   );
-  const points = useMemo(() => markers ? bookingMarkers(chart, selected) : [], [chart, selected, markers]);
+  const points = useMemo(() => markers ? bookingMarkers(visibleRows, selected) : [], [visibleRows, selected, markers]);
   const bands = useMemo(() => visibleDrawdownBands(showBands, episodes, a.today), [showBands, episodes, a.today]);
-  const dates = useMemo(() => a.chart.map((p) => String(p.date)), [a.chart]);
+  const dates = useMemo(() => visibleRows.map((p) => String(p.date)), [visibleRows]);
   const { ticks, label } = useMemo(() => axisTicks(dates, language), [dates, language]);
+  const domain = useMemo<[number, number] | ['auto', 'auto']>(() => {
+    let min = Infinity;
+    let max = -Infinity;
+    for (const row of visibleRows) for (const item of series) {
+      const value = row[item.key];
+      if (typeof value !== 'number') continue;
+      min = Math.min(min, value);
+      max = Math.max(max, value);
+    }
+    if (mode === 'difference') {
+      min = Math.min(min, 0);
+      max = Math.max(max, 0);
+    }
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return ['auto', 'auto'];
+    return min === max ? [min - 1, max + 1] : [min, max];
+  }, [visibleRows, series, mode]);
   const axis = { fontSize: 11, fill: 'var(--muted-foreground)' };
   // Legend in badge order (your portfolio, then the assets), the dashed reference last.
   const order = new Map(a.rows.map((r, i) => [r.key, i]));
@@ -69,9 +156,15 @@ export function ComparisonChart({
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
-      <div style={{ width: '100%', height: isMobile ? 280 : 380 }}>
+      <div ref={plot} style={{ width: '100%', height: isMobile ? 280 : 380 }}>
         <ResponsiveContainer>
-          <LineChart data={data} margin={{ top: 16, right: 16, bottom: 0, left: 0 }}>
+          <LineChart
+            data={data}
+            margin={{ top: 16, right: 16, bottom: 0, left: 0 }}
+            onMouseMove={onChartMove}
+            onMouseDown={onChartDown}
+            onMouseLeave={() => { hovered.current = null; }}
+          >
             <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
             <XAxis
               dataKey="time"
@@ -89,10 +182,10 @@ export function ComparisonChart({
             {/* Host Recharts 3.7: no explicit scale="linear" (loses nice ticks), whole-unit ticks to match the money
                 format, and width="auto" (a fixed width clips long amounts). */}
             <YAxis
-              domain={['auto', 'auto']}
+              domain={domain}
               padding={{ top: 16, bottom: 16 }}
               allowDecimals={false}
-              tickFormatter={(v: number) => fmt.money(v)}
+              tickFormatter={(v: number) => mode === 'growth' ? fmt.num1(v) : fmt.money(v)}
               tick={axis}
               tickLine={false}
               axisLine={false}
@@ -110,6 +203,16 @@ export function ComparisonChart({
                 ifOverflow="hidden"
               />
             ))}
+            {selection && selection.from !== selection.to && (
+              <ReferenceArea
+                x1={timeOfDay(selection.from)}
+                x2={timeOfDay(selection.to)}
+                fill="var(--primary)"
+                fillOpacity={0.18}
+                stroke="var(--primary)"
+                ifOverflow="hidden"
+              />
+            )}
             {/* filterNull off: a kept booking day without any line value still gets its tooltip. */}
             <Tooltip
               filterNull={false}
@@ -145,7 +248,13 @@ export function ComparisonChart({
                         <div key={p.key} className="flex items-center gap-2">
                           <span className="inline-block w-3 shrink-0" style={{ borderTop: `2px ${p.dash ? 'dashed' : 'solid'} ${p.color}` }} />
                           <span className="font-medium tabular-nums">
-                            {typeof p.value !== 'number' ? '–' : mode === 'difference' ? fmt.moneySigned(p.value) : fmt.money(p.value)}
+                            {typeof p.value !== 'number'
+                              ? '–'
+                              : mode === 'growth'
+                                ? `${fmt.num1(p.value)} (${fmt.pctSigned(p.value / 100 - 1)})`
+                                : mode === 'difference'
+                                  ? fmt.moneySigned(p.value)
+                                  : fmt.money(p.value)}
                           </span>
                           <span className="text-muted-foreground">{p.name}</span>
                         </div>
@@ -180,6 +289,18 @@ export function ComparisonChart({
             ))}
           </LineChart>
         </ResponsiveContainer>
+      </div>
+      <div className="flex min-h-6 items-center justify-center gap-2 text-xs">
+        <span className="text-muted-foreground">{t('chart.panHint')}</span>
+        {!sameWindow(visibleWindow, available) && (
+          <button
+            type="button"
+            onClick={() => setVisible(available)}
+            className="text-primary rounded px-2 py-1 font-medium hover:bg-muted"
+          >
+            {t('chart.reset')}
+          </button>
+        )}
       </div>
       <ul className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs" aria-label={t('chart.legend')}>
         {legend.map((s) => (

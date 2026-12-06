@@ -75,7 +75,10 @@
     "drawdownBandsInfo": "Hebt bis zu fünf tiefste Rückgänge der ausgewählten Linie hervor: vom Hoch bis zur Erholung oder zum Periodenende. Dunklere Bänder bedeuten stärkere Rückgänge.",
     "mode": "Chart-Wert",
     "difference": "Differenz",
-    "value": "Wert"
+    "value": "Wert",
+    "growth": "Wachstum",
+    "reset": "Zoom zurücksetzen",
+    "panHint": "Umschalt halten und ziehen zum Verschieben"
   },
   "comparison": {
     "title": "Vergleich"
@@ -114,7 +117,8 @@
     "unknown": "Unbekanntes Problem ({{code}}).",
     "no_deposits_window": "Kein Wert zu Beginn und keine Einzahlungen in diesem Zeitraum. Wähle einen anderen.",
     "window_empty": "Der Zeitraum ist leer: Er beginnt am oder nach seinem Ende bzw. der letzten Bewertung. Wähle einen anderen.",
-    "valuation_missing": "Kein Portfoliowert für den {{date}}: Die Historie eines gewählten Kontos fehlt oder ist über 10 Tage alt. Berechne die Historie in Wealthfolio neu oder wähle einen anderen Zeitraum."
+    "valuation_missing": "Kein Portfoliowert für den {{date}}: Die Historie eines gewählten Kontos fehlt oder ist über 10 Tage alt. Berechne die Historie in Wealthfolio neu oder wähle einen anderen Zeitraum.",
+    "index_unavailable": "Das Portfoliowachstum ist wegen Lücken im Bewertungsindex nicht verfügbar."
   },
   "info": {
     "shortfall": {

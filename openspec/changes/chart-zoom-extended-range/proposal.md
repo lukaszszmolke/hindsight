@@ -27,7 +27,7 @@ None — no main specs exist yet (earlier behaviour lives in the unarchived `key
 - `src/ui/ComparisonChart.tsx` — visible-window state, wheel/drag handlers, reset control, visible-window value-axis domain.
 - `src/ui/axis.ts` — time ticks computed from the visible window instead of the whole range.
 - `src/ui/chartSeries.ts` — the `growth` chart mode (flow-free growth-of-100 lines).
-- `src/ui/extended.ts` (new, small) — growth series for the extended range, built with the existing `core/simulate.simulateSingle` on a single unit invested at the window start; the real portfolio's line comes from its existing time-weighted index.
+- `src/ui/extended.ts` (new, small) — growth series for the extended range, built with the existing single-asset simulation or mix simulation on a single unit invested at the line start; the real portfolio's line comes from its existing time-weighted index.
 - `src/model/analysis.ts` — extract variant building into a shared helper reused by the extended-range builder (no behaviour change to existing metrics); expose the per-row time-weighted index paths needed by the growth view.
 - `src/sources/load.ts` — fetch benchmark price history from a longer horizon.
 - `src/ui/App.tsx`, `src/i18n/en.json`, `src/i18n/de.json` — wiring and labels.

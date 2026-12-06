@@ -75,7 +75,10 @@
     "drawdownBandsInfo": "Highlights up to five deepest drawdowns of the selected line, from peak to recovery or the window end; darker bands mean deeper falls.",
     "mode": "Chart value",
     "difference": "Difference",
-    "value": "Value"
+    "value": "Value",
+    "growth": "Growth",
+    "reset": "Reset zoom",
+    "panHint": "Hold Shift and drag to pan"
   },
   "comparison": {
     "title": "Comparison"
@@ -114,7 +117,8 @@
     "unknown": "Unknown problem ({{code}}).",
     "no_deposits_window": "No value at the start and no deposits in this period. Choose another period.",
     "window_empty": "The period is empty: it starts at or after its end or the latest valuation. Choose another period.",
-    "valuation_missing": "No portfolio value for {{date}}: a selected account's history is missing or over 10 days old. Recalculate the history in Wealthfolio or choose another period."
+    "valuation_missing": "No portfolio value for {{date}}: a selected account's history is missing or over 10 days old. Recalculate the history in Wealthfolio or choose another period.",
+    "index_unavailable": "Portfolio growth is unavailable because its valuation index has gaps."
   },
   "info": {
     "shortfall": {

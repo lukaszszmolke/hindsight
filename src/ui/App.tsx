@@ -44,6 +44,7 @@ import { stripSections } from './strip';
 import { seriesColor } from './styles';
 import { strategyPreviewText } from './StrategyDialog';
 import { StrategyDialog } from './StrategyDialog';
+import { extendedRows } from './extended';
 import { HowItWorks, WarningsButton } from './Toolbar';
 import type { ViewMode } from './viewModel';
 
@@ -127,6 +128,7 @@ function Comparison() {
   const loaded = blocked.length === 0 ? dataQ.data : undefined;
   const asOf = loaded?.real.asOf ?? todayIn(loaded?.real.timeZone);
   const range = settings?.range ?? DEFAULT_SETTINGS.range;
+  const analysisWindow = useMemo(() => windowOf(range, asOf), [range, asOf]);
   const analysis = useMemo(() => {
     if (!loaded) return null;
     return analyze(
@@ -142,9 +144,13 @@ function Comparison() {
         benchmarks: loaded.benchmarks,
         real: loaded.real,
       },
-      windowOf(range, asOf),
+      analysisWindow,
     );
-  }, [loaded, range, asOf]);
+  }, [loaded, analysisWindow]);
+  const growth = useMemo(
+    () => chartMode === 'growth' && analysis && loaded ? extendedRows(analysis, loaded.benchmarks, analysisWindow) : null,
+    [chartMode, analysis, loaded, analysisWindow],
+  );
   const fmt = useFmt(loaded?.real.baseCurrency ?? 'USD');
 
   // Badges and colours come from the saved list (the source of truth), results from the analysis by key: while
@@ -164,16 +170,26 @@ function Comparison() {
   const selectedRow = rows.find((r) => r.key === selected && !isError(r.result)) ?? rows.find((r) => r.kind === 'actual');
   const selectedKey = selectedRow?.key ?? 'actual';
   const badgeItems: BadgeItem[] = [
-    { key: 'actual', label: t('table.yourPortfolio'), color: colors.get('actual') ?? null, removable: false },
+    {
+      key: 'actual',
+      label: t('table.yourPortfolio'),
+      color: chartMode === 'growth' && growth?.unavailable.actual ? null : colors.get('actual') ?? null,
+      reason: chartMode === 'growth' && growth?.unavailable.actual
+        ? t('table.notComputable', { reason: codeText(t, fmt, growth.unavailable.actual) })
+        : undefined,
+      removable: false,
+    },
     ...benchmarks.map((b, i): BadgeItem => {
       const r = rowByKey.get(keys[i]);
       const err = r && isError(r.result) ? r.result.error : null;
       return {
         key: keys[i],
         label: r ? rowName(t, r) : b.kind === 'cash' && b.name.trim() === '' ? t('table.notInvested') : b.name,
-        color: r && !err ? (colors.get(keys[i]) ?? null) : null,
-        reason: err
-          ? t('table.notComputable', { reason: codeText(t, fmt, err) })
+        color: r && !err && !(chartMode === 'growth' && growth?.unavailable[keys[i]]) ? (colors.get(keys[i]) ?? null) : null,
+        reason: chartMode === 'growth' && growth?.unavailable[keys[i]]
+          ? t('table.notComputable', { reason: codeText(t, fmt, growth.unavailable[keys[i]]) })
+          : err
+            ? t('table.notComputable', { reason: codeText(t, fmt, err) })
             : b.kind === 'mix'
               ? t('mix.composition', {
                 parts: (b.components ?? []).map((c) => `${c.weight}% ${c.name || c.ticker}`).join(' / '),
@@ -362,7 +378,7 @@ function Comparison() {
                         label={t('chart.mode')}
                         value={chartMode}
                         onChange={setChartMode}
-                        options={(['value', 'difference'] as const).map((value) => ({ value, label: t(`chart.${value}`) }))}
+                         options={(['value', 'difference', 'growth'] as const).map((value) => ({ value, label: t(`chart.${value}`) }))}
                       />
                     </div>
                     <ComparisonChart
@@ -374,6 +390,7 @@ function Comparison() {
                       episodes={analysis.drawdowns[selectedKey] ?? null}
                       showBands={drawdownBands}
                       mode={chartMode}
+                      growth={growth}
                     />
                   </CardContent>
                 </Card>

@@ -12,7 +12,7 @@ export interface ChartSeries {
 }
 
 export const NET_KEY = 'net';
-export type ChartMode = 'value' | 'difference';
+export type ChartMode = 'value' | 'difference' | 'growth';
 
 /** Cash equals cumulative net deposits only if every withdrawal was covered. Keep its row key so selection
  * and booking markers still address the same series after merging the reference. */
